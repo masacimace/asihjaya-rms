@@ -18,6 +18,19 @@ export type AdminCashMovementRange = (typeof adminCashMovementRanges)[number];
 export type CashMovementType = Exclude<AdminCashMovementType, "all">;
 export type ManualCashMovementType = "cash_in" | "cash_out";
 
+export const cashMovementCategoryLabels = {
+  meal: "Uang makan",
+  security: "Keamanan",
+  plating: "Sepuh",
+  other: "Lainnya",
+} as const;
+
+export type CashMovementCategory = keyof typeof cashMovementCategoryLabels;
+
+export function isCashMovementCategory(value: unknown): value is CashMovementCategory {
+  return typeof value === "string" && Object.hasOwn(cashMovementCategoryLabels, value);
+}
+
 export type AdminCashMovementFilters = {
   search: string;
   outletId: string | null;

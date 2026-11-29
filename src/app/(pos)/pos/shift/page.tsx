@@ -14,9 +14,15 @@ import {
 
 import { PosPageContainer, PosPageHeader } from "@/components/layout/pos-page";
 import { ShiftClosePanel } from "@/components/pos/shift-close-panel";
+import { ClosingReportPreview } from "@/components/closing-reports/closing-report-preview";
+import { QuickCashButton } from "@/components/cash-movements/quick-cash-button";
+import { db } from "@/db";
+import { closingReportHref } from "@/features/closing-reports/contracts";
+import { getClosingReportHistory, loadClosingReportFigures } from "@/features/closing-reports/queries";
 import type { PosShiftOverviewData } from "@/features/pos/contracts";
 import { getPosShiftOverviewData } from "@/features/pos/queries";
-import { requirePermission } from "@/lib/auth/session";
+import { hasPermission, requirePermission } from "@/lib/auth/session";
+import { getBusinessDateKey } from "@/lib/time/business-time";
 import { cn } from "@/lib/utils";
 
 export const metadata = {
@@ -307,6 +313,22 @@ export default async function PosShiftPage() {
     outletId: primaryOutlet?.id,
   });
   const activeShift = data.activeShift;
+  const canManageShifts = hasPermission(auth, "shifts.manage");
+  const [closingPreview, latestClosing] = await Promise.all([
+    activeShift && primaryOutlet && canManageShifts
+      ? loadClosingReportFigures(db, {
+          organizationId: auth.organization.id,
+          outletId: primaryOutlet.id,
+          shiftId: activeShift.id,
+        })
+      : null,
+    !activeShift && primaryOutlet && canManageShifts
+      ? getClosingReportHistory(auth, {
+          outletId: primaryOutlet.id,
+          date: getBusinessDateKey(new Date(), auth.organization.timezone),
+        }).then(([report]) => report)
+      : null,
+  ]);
   const shiftTransactionsHref = activeShift
     ? `/pos/transaksi?range=all&shift=${activeShift.id}`
     : "/pos/transaksi";
@@ -318,7 +340,17 @@ export default async function PosShiftPage() {
         title="Ringkasan Shift"
         description="Pantau modal awal, expected cash, pembayaran, transaksi, dan proses closing pada shift kasir aktif."
         icon={<Clock3 className="size-5 sm:size-6" />}
-        actions={<OutletBadge data={data} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <OutletBadge data={data} />
+            {canManageShifts && activeShift && primaryOutlet && data.register ? (
+              <QuickCashButton shifts={[{
+                id: activeShift.id, outletName: primaryOutlet.name, registerName: data.register.name,
+              }]} />
+            ) : null}
+            {latestClosing ? <Link href={closingReportHref(latestClosing.shiftId)} className="rounded-xl border px-4 py-2 text-sm font-semibold">Lihat Laporan Closing</Link> : null}
+          </div>
+        }
       />
 
         {!activeShift ? (
@@ -386,6 +418,18 @@ export default async function PosShiftPage() {
                 />
               </div>
             </section>
+
+            {canManageShifts && closingPreview ? (
+              <div id="tutup-shift" className="mt-5 grid scroll-mt-24 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_420px]">
+                <ClosingReportPreview figures={closingPreview} />
+                <ShiftClosePanel
+                  shiftId={activeShift.id}
+                  registerId={data.register?.id ?? ""}
+                  registerName={data.register?.name ?? "Register POS"}
+                  expectedCash={activeShift.expectedCash ?? activeShift.openingCash}
+                />
+              </div>
+            ) : null}
 
             <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_420px]">
               <div className="space-y-5">
@@ -685,12 +729,6 @@ export default async function PosShiftPage() {
                   </div>
                 </section>
 
-                <ShiftClosePanel
-                  shiftId={activeShift.id}
-                  registerId={data.register?.id ?? ""}
-                  registerName={data.register?.name ?? "Register POS"}
-                  expectedCash={activeShift.expectedCash}
-                />
               </aside>
             </div>
           </>

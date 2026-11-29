@@ -22,6 +22,7 @@ function canonicalizeCheckoutPayload(payload: PosCheckoutPayload) {
     .map((payment) => ({
       method: payment.method,
       amount: payment.amount,
+      ...(payment.tradeInWeightGram ? { tradeInWeightGram: payment.tradeInWeightGram } : {}),
       manualPaymentProfileId: normalizeFingerprintText(
         payment.manualPaymentProfileId,
       ),

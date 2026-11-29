@@ -236,6 +236,7 @@ export type PosManualPaymentVerificationDetails = {
 export type PosCheckoutPaymentInput = {
   method: PosManualPaymentMethod;
   amount: number;
+  tradeInWeightGram?: string | null;
   manualPaymentProfileId?: string | null;
   verificationConfirmed?: boolean | null;
   receivedAmount?: number | null;

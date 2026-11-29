@@ -9,6 +9,7 @@ import {
   shifts,
   users,
 } from "@/db/schema";
+import { loadClosingReportFigures } from "@/features/closing-reports/queries";
 import { notifyShiftClosedWithVariance } from "@/features/notifications/shift";
 import type { AuthContext } from "@/lib/auth/session";
 import { getBusinessDateKey } from "@/lib/time/business-time";
@@ -56,6 +57,7 @@ export type CloseShiftResult = {
 };
 
 export function parseShiftClosingActualCash(value: string | null | undefined) {
+  if (!value?.trim() || !/^\d+(?:\.\d{3})*$/.test(value.trim())) return Number.NaN;
   return parseCashAmountInput(value);
 }
 
@@ -134,7 +136,8 @@ export async function closeShiftWithReconciliation({
           eq(outlets.organizationId, auth.organization.id),
         ),
       )
-      .limit(1);
+      .limit(1)
+      .for("update", { of: shifts });
 
     if (!shift || !accessibleOutletIds.has(shift.outletId)) {
       throw new ShiftClosingError("Shift tidak ditemukan atau bukan akses outlet kamu.");
@@ -239,6 +242,12 @@ export async function closeShiftWithReconciliation({
       createdAt: now,
     });
 
+    const figures = await loadClosingReportFigures(transaction, {
+      shiftId: shift.id,
+      organizationId: auth.organization.id,
+      outletId: shift.outletId,
+    });
+
     await finalizeTelegramDailyFinanceInTransaction(transaction, {
       integrationEnabled: telegramConfig.enabled,
       maxAttempts: telegramConfig.maxAttempts,
@@ -255,6 +264,16 @@ export async function closeShiftWithReconciliation({
       expectedCash,
       actualCash,
       cashVariance: variance,
+      closingReport: {
+        ...figures,
+        version: 1,
+        outletName: shift.outletName,
+        registerName: shift.registerName,
+        closedBy: auth.user.fullName,
+        timezone: auth.organization.timezone,
+        cashOpening: String(cashSummary.openingBalance),
+        varianceReason: normalizedInput.varianceReason,
+      },
     });
 
     await finalizeTelegramWeeklyAfterClosingInTransaction(transaction, {

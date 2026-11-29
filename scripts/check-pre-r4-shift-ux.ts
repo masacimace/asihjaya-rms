@@ -69,18 +69,17 @@ assert.equal(
 contains(controlsSource, "Lanjutkan Shift Hari Ini", "copy continuation baru");
 contains(controlsSource, "Toko masih beroperasi.", "quick reason continuation");
 contains(controlsSource, "Shift tertutup terlalu cepat.", "quick reason accidental close");
-contains(controlsSource, "Posisi kas sistem berada di bawah Rp0.", "negative expected warning");
-contains(controlsSource, "Kas Fisik di Drawer", "physical cash label");
-contains(controlsSource, "Selisih Rekonsiliasi", "reconciliation label");
+contains(controlsSource, 'href="/pos/shift#tutup-shift"', "workspace leads to the same closing form");
 contains(
-  controlsSource,
-  "Payout Buyback menggunakan kas di luar drawer.",
-  "quick reason negative cash",
+  shiftClosePanelSource,
+  "Payout Buyback menggunakan kas di luar laci.",
+  "alasan selisih untuk payout Buyback",
 );
 
 contains(shiftClosePanelSource, "Posisi kas sistem berada di bawah Rp0.", "shift page negative warning");
-contains(shiftClosePanelSource, "Kas Fisik di Drawer", "shift page physical cash label");
-contains(shiftClosePanelSource, "Selisih Rekonsiliasi", "shift page reconciliation label");
+contains(shiftClosePanelSource, "Kas fisik di laci (Rp)", "shift page physical cash label");
+contains(shiftClosePanelSource, "Selisih kas", "shift page reconciliation label");
+contains(shiftClosePanelSource, "Tutup & Simpan", "shift page saves the closing and opens the report");
 contains(adminCloseSource, "Posisi kas sistem berada di bawah Rp0.", "admin negative warning");
 contains(adminCloseSource, "Kas fisik di drawer", "admin physical cash label");
 

@@ -21,6 +21,7 @@ import {
 } from "@/features/pos/payment-draft";
 import { getPosPaymentPanelState } from "@/features/pos/payment-panel-state";
 import { cn } from "@/lib/utils";
+import { formatPosWeightInput } from "@/features/pos/transaction-pricing";
 
 export type PosPaymentPanelProps = {
   totalAmount: number;
@@ -39,6 +40,7 @@ export type PosPaymentPanelProps = {
   selectedProfileId: string;
   amountInput: string;
   noteInput: string;
+  tradeInWeightInput: string;
   paymentFeedback: string | null;
   canFinalizePayment: boolean;
   isCheckoutPending: boolean;
@@ -50,6 +52,7 @@ export type PosPaymentPanelProps = {
   onCustomerDepositUsedInputChange: (value: string) => void;
   onCustomerDepositInInputChange: (value: string) => void;
   onNoteInputChange: (value: string) => void;
+  onTradeInWeightInputChange: (value: string) => void;
   onAddPayment: () => void;
   onRemovePayment: (paymentId: string) => void;
   onResetPayments: () => void;
@@ -73,6 +76,7 @@ export function PosPaymentPanel({
   selectedProfileId,
   amountInput,
   noteInput,
+  tradeInWeightInput,
   paymentFeedback,
   canFinalizePayment,
   isCheckoutPending,
@@ -84,6 +88,7 @@ export function PosPaymentPanel({
   onCustomerDepositUsedInputChange,
   onCustomerDepositInInputChange,
   onNoteInputChange,
+  onTradeInWeightInputChange,
   onAddPayment,
   onRemovePayment,
   onResetPayments,
@@ -395,6 +400,20 @@ export function PosPaymentPanel({
                 </div>
               ) : null}
 
+              {selectedMethod === "trade_in" ? (
+                <label className="block space-y-1 text-sm font-medium">
+                  <span>Berat barang masuk (g)</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    maxLength={13}
+                    value={tradeInWeightInput}
+                    onChange={(event) => onTradeInWeightInputChange(formatPosWeightInput(event.target.value))}
+                    placeholder="Contoh: 4,250"
+                    className="h-10 w-full rounded-xl border border-[var(--border)] bg-white px-3 text-sm"
+                  />
+                </label>
+              ) : null}
               {selectedMethod === "trade_in" && !selectedCustomer ? (
                 <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-800">
                   Pilih customer terdaftar agar rincian Tukar Tambah dapat dilihat melalui QR Nota.

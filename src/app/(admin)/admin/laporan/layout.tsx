@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { ArrowLeft, BarChart3, Package, TrendingUp } from "lucide-react";
+import { ArrowLeft, BarChart3, ClipboardList, Package, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ReactNode } from "react";
@@ -24,6 +24,12 @@ const tabs = [
     href: "/admin/laporan/stok",
     description: "Mutasi dan aging",
     icon: Package,
+  },
+  {
+    name: "Riwayat Closing",
+    href: "/admin/laporan/closing",
+    description: "Laporan harian dan cetak",
+    icon: ClipboardList,
   },
 ];
 
@@ -71,7 +77,7 @@ export default function LaporanLayout({ children }: { children: ReactNode }) {
         </div>
 
         <div className="bg-white px-3 py-3 sm:px-4">
-          <nav className="grid gap-2 sm:grid-cols-3" aria-label="Tabs laporan">
+          <nav className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4" aria-label="Tabs laporan">
             {tabs.map((tab) => {
               const isActive = pathname === tab.href;
               const Icon = tab.icon;

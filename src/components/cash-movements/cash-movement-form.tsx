@@ -1,11 +1,12 @@
 "use client";
 
 import { Banknote, PlusCircle } from "lucide-react";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import { createAdminCashMovementAction } from "@/app/actions/cash-movements";
 import { FormSubmitButton } from "@/components/forms/form-submit-button";
 import {
+  cashMovementCategoryLabels,
   initialAdminCashMovementActionState,
   type AdminCashMovementActionState,
   type AdminCashMovementActiveShift,
@@ -74,6 +75,9 @@ export function CashMovementForm({
     initialAdminCashMovementActionState,
   );
   const hasActiveShift = activeShifts.length > 0;
+  const [direction, setDirection] = useState("cash_out");
+  const [category, setCategory] = useState("");
+  const needsReason = direction === "cash_in" || !category || category === "other";
 
   return (
     <section className="overflow-hidden rounded-[1.75rem] border border-[var(--border)] bg-white shadow-sm shadow-neutral-950/[0.03]">
@@ -138,7 +142,8 @@ export function CashMovementForm({
               name="type"
               disabled={!hasActiveShift}
               className={inputClassName}
-              defaultValue="cash_out"
+              value={direction}
+              onChange={(event) => setDirection(event.target.value)}
             >
               <option value="cash_in">Kas masuk</option>
               <option value="cash_out">Kas keluar</option>
@@ -162,7 +167,17 @@ export function CashMovementForm({
           </label>
         </div>
 
-        <label className="block text-sm">
+        {direction === "cash_out" ? <label className="block text-sm">
+          <span className="mb-2 block font-medium text-neutral-800">Kategori</span>
+          <select name="category" value={category} onChange={(event) => setCategory(event.target.value)}
+            disabled={!hasActiveShift} className={inputClassName}>
+            <option value="">Pilih kategori</option>
+            {Object.entries(cashMovementCategoryLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          <FieldError message={state.fieldErrors?.category} />
+        </label> : null}
+
+        {needsReason ? <label className="block text-sm">
           <span className="mb-2 block font-medium text-neutral-800">
             Catatan / alasan
           </span>
@@ -175,7 +190,7 @@ export function CashMovementForm({
             placeholder="Contoh: Bayar uang kebersihan pasar / setoran kas ke brankas"
           />
           <FieldError message={state.fieldErrors?.reason} />
-        </label>
+        </label> : null}
 
         <FormSubmitButton
           pendingText="Mencatat kas..."

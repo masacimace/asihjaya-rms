@@ -40,6 +40,8 @@ export type UsePosPaymentResult = {
   setCustomerDepositInInput: Dispatch<SetStateAction<string>>;
   paymentNoteInput: string;
   setPaymentNoteInput: Dispatch<SetStateAction<string>>;
+  tradeInWeightInput: string;
+  setTradeInWeightInput: Dispatch<SetStateAction<string>>;
   paymentFeedback: string | null;
   setPaymentFeedback: Dispatch<SetStateAction<string | null>>;
   isAddingPayment: boolean;
@@ -68,6 +70,7 @@ export function usePosPayment({
   const [customerDepositUsedInput, setCustomerDepositUsedInput] = useState("");
   const [customerDepositInInput, setCustomerDepositInInput] = useState("");
   const [paymentNoteInput, setPaymentNoteInput] = useState("");
+  const [tradeInWeightInput, setTradeInWeightInput] = useState("");
   const [paymentFeedback, setPaymentFeedback] = useState<string | null>(null);
   const [isAddingPayment, startAddingPaymentTransition] = useTransition();
 
@@ -87,6 +90,7 @@ export function usePosPayment({
       setSelectedPaymentProfileId(defaultProfile?.id ?? "");
       setPaymentAmountInput("");
       setPaymentNoteInput("");
+      setTradeInWeightInput("");
     },
     [paymentProfiles, selectedMethod],
   );
@@ -153,6 +157,8 @@ export function usePosPayment({
     setCustomerDepositInInput,
     paymentNoteInput,
     setPaymentNoteInput,
+    tradeInWeightInput,
+    setTradeInWeightInput,
     paymentFeedback,
     setPaymentFeedback,
     isAddingPayment,

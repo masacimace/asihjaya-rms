@@ -67,6 +67,7 @@ import {
   getPosCheckoutSaleResult,
 } from "@/features/pos/checkout-recovery";
 import { isValidPosCheckoutIdempotencyKey } from "@/features/pos/checkout-fingerprint";
+import { closingReportHref } from "@/features/closing-reports/contracts";
 import { reconcileCheckoutFinancials } from "@/features/pos/checkout-financials";
 import {
   checkoutFailure,
@@ -113,7 +114,7 @@ import {
   publishSaleRecoveryNotification,
   publishSaleRecoveryNotificationInTransaction,
 } from "@/features/notifications/sales";
-import { requirePermission } from "@/lib/auth/session";
+import { hasPermission, requirePermission, type AuthContext } from "@/lib/auth/session";
 import { isPostgresUniqueViolation } from "@/lib/db/postgres-errors";
 import { getOutletReceiptPrintMode } from "@/features/hardware/receipt-print-settings";
 import { RECEIPT_DOCUMENT_PROFILE_A5_LANDSCAPE_V1 } from "@/features/sales/documents/receipt-document-profiles";
@@ -2424,6 +2425,7 @@ export async function completePosCheckoutAction(
     payments: normalizedPayments.map((payment) => ({
       method: payment.method,
       amount: payment.amount,
+      tradeInWeightGram: payment.tradeInWeightGram,
       manualPaymentProfileId: payment.manualPaymentProfileId,
       verificationConfirmed: null,
       receivedAmount: payment.receivedAmount,
@@ -2690,7 +2692,8 @@ export async function completePosCheckoutAction(
             eq(shifts.status, "open"),
           ),
         )
-        .limit(1);
+        .limit(1)
+        .for("update");
 
       if (!activeShift) {
         throw new CheckoutValidationError(
@@ -3255,6 +3258,7 @@ export async function completePosCheckoutAction(
             metadata: {
               source: "pos.simple_payment_v1",
               methodLabel: manualPaymentMethodLabels[payment.method],
+              ...(payment.tradeInWeightGram ? { tradeInWeightGram: payment.tradeInWeightGram } : {}),
               receivedAmount: payment.receivedAmount,
               changeAmount: payment.changeAmount,
               note: payment.note,
@@ -3828,15 +3832,31 @@ export async function closePosShiftAction(
   revalidatePath("/admin/operasional/shift");
   revalidatePath("/admin/operasional/kas");
 
-  return success("Shift berhasil ditutup dan kas sudah direkonsiliasi.");
+  revalidatePath("/admin/laporan/closing");
+  redirect(closingReportHref(shiftId));
 }
 
 export async function reopenPosShiftAction(
   _previousState: PosShiftActionState,
   formData: FormData,
 ): Promise<PosShiftActionState> {
+  return reopenShiftFromForm(await requirePermission("shifts.manage"), formData);
+}
+
+export async function reopenClosingReportAction(
+  _previousState: PosShiftActionState,
+  formData: FormData,
+): Promise<PosShiftActionState> {
+  const auth = await requirePermission("shifts.manage");
+  const result = await reopenShiftFromForm(auth, formData);
+  if (result.status === "success") {
+    redirect(hasPermission(auth, "pos.access") ? "/pos/shift" : "/admin/operasional/shift");
+  }
+  return result;
+}
+
+async function reopenShiftFromForm(auth: AuthContext, formData: FormData): Promise<PosShiftActionState> {
   try {
-    const auth = await requirePermission("shifts.manage");
     const shiftId = String(formData.get("shiftId") ?? "").trim();
     const reason = String(formData.get("reason") ?? "").trim();
 
@@ -3871,6 +3891,7 @@ export async function reopenPosShiftAction(
     revalidatePath("/admin/operasional/shift");
     revalidatePath("/admin/operasional/kas");
     revalidatePath("/admin/pengaturan/integrasi/telegram");
+    revalidatePath("/admin/laporan/closing");
 
     return success(
       `Shift ${result.businessDate} berhasil dilanjutkan pada shift yang sama.`,

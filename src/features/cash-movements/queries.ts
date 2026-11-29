@@ -290,6 +290,17 @@ async function getCustomerDepositSummary({
   };
 }
 
+export async function getQuickCashShifts(auth: AuthContext) {
+  const outletIds = auth.outlets.map(({ id }) => id);
+  if (!outletIds.length) return [];
+  return db.select({ id: shifts.id, outletName: outlets.name, registerName: registers.name })
+    .from(shifts)
+    .innerJoin(outlets, eq(outlets.id, shifts.outletId))
+    .innerJoin(registers, eq(registers.id, shifts.registerId))
+    .where(and(eq(shifts.status, "open"), eq(outlets.organizationId, auth.organization.id), inArray(shifts.outletId, outletIds)))
+    .orderBy(outlets.name, registers.name);
+}
+
 export async function getAdminCashMovementListData(
   auth: AuthContext,
   filters: AdminCashMovementFilters,

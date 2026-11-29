@@ -58,11 +58,18 @@ assert.equal(tradeIn.amount, 2_000_000);
 assert.equal(tradeIn.manualPaymentProfileId, null);
 assert.equal(tradeIn.receivedAmount, null);
 assert.equal(tradeIn.changeAmount, 0);
+assert.equal(tradeIn.tradeInWeightGram, undefined);
+assert.equal(normalizeCheckoutPayments({
+  submittedPayments: [{ method: "trade_in", amount: 2_000_000, tradeInWeightGram: "4,25" }],
+  paymentProfilesById: new Map(),
+})[0]?.tradeInWeightGram, "4.250");
 for (const invalid of [
   { method: "trade_in" as const, amount: 0 },
   { method: "trade_in" as const, amount: -1 },
   { method: "trade_in" as const, amount: 2_000_000, receivedAmount: 2_000_000 },
   { method: "trade_in" as const, amount: 2_000_000, changeAmount: 100 },
+  { method: "trade_in" as const, amount: 2_000_000, tradeInWeightGram: "0" },
+  { method: "trade_in" as const, amount: 2_000_000, tradeInWeightGram: "0.0009" },
 ]) {
   assert.throws(() => normalizeCheckoutPayments({ submittedPayments: [invalid], paymentProfilesById: new Map() }), CheckoutValidationError);
 }

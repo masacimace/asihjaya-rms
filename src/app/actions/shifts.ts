@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 
 import { getClientIp } from "@/lib/http/client-ip";
 import { requirePermission } from "@/lib/auth/session";
+import { closingReportHref } from "@/features/closing-reports/contracts";
 import {
   closeShiftWithReconciliation,
   parseShiftClosingActualCash,
@@ -46,7 +47,7 @@ export async function closeShiftFromDashboardAction(formData: FormData) {
   const requestMetadata = await getRequestMetadata();
 
   try {
-    const result = await closeShiftWithReconciliation({
+    await closeShiftWithReconciliation({
       auth,
       shiftId,
       actualCash,
@@ -55,19 +56,6 @@ export async function closeShiftFromDashboardAction(formData: FormData) {
       source: "admin.shift_dashboard",
     });
 
-    revalidatePath(SHIFT_DASHBOARD_PATH);
-    revalidatePath("/admin/operasional/kas");
-    revalidatePath("/pos");
-
-    const varianceText =
-      result.variance === 0
-        ? "Kas cocok."
-        : `Selisih kas ${result.variance > 0 ? "+" : ""}${result.variance.toLocaleString("id-ID")}.`;
-
-    redirectWithMessage(
-      "success",
-      `Shift berhasil ditutup. Expected cash Rp${result.expectedCash.toLocaleString("id-ID")}, aktual Rp${result.actualCash.toLocaleString("id-ID")}. ${varianceText}`,
-    );
   } catch (error) {
     if (error instanceof ShiftClosingError) {
       redirectWithMessage("error", error.message);
@@ -79,4 +67,9 @@ export async function closeShiftFromDashboardAction(formData: FormData) {
       "Shift belum bisa ditutup karena terjadi kendala sistem. Coba ulang atau hubungi admin.",
     );
   }
+  revalidatePath(SHIFT_DASHBOARD_PATH);
+  revalidatePath("/admin/operasional/kas");
+  revalidatePath("/admin/laporan/closing");
+  revalidatePath("/pos");
+  redirect(closingReportHref(shiftId));
 }

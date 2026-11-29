@@ -1546,6 +1546,8 @@ export const financeClosingSnapshots = pgTable(
       .references(() => outlets.id, { onDelete: "restrict" }),
     businessDate: date("business_date", { mode: "string" }).notNull(),
     revision: integer("revision").default(1).notNull(),
+    closingReport: jsonb("closing_report")
+      .$type<import("@/features/closing-reports/contracts").ClosingReportSnapshot>(),
     supersededAt: timestamp("superseded_at", { withTimezone: true }),
     supersededByUserId: uuid("superseded_by_user_id").references(
       () => users.id,
@@ -1976,6 +1978,8 @@ export const cashMovements = pgTable(
     referenceType: varchar("reference_type", { length: 80 }),
     referenceId: uuid("reference_id"),
     reason: text("reason"),
+    category: varchar("category", { length: 24 })
+      .$type<import("@/features/cash-movements/contracts").CashMovementCategory>(),
     createdBy: uuid("created_by")
       .notNull()
       .references(() => users.id),

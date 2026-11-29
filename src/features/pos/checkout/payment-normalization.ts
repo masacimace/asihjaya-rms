@@ -8,6 +8,7 @@ import {
   manualPaymentMethodLabels,
 } from "@/features/pos/checkout/payment-methods";
 import type { NormalizedCheckoutPayment } from "@/features/pos/checkout/types";
+import { normalizePosTransactionWeight } from "@/features/pos/transaction-pricing";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -112,9 +113,17 @@ export function normalizeCheckoutPayments({
     }
 
     if (method === "trade_in") {
+      const rawWeight = payment.tradeInWeightGram;
+      const weight = typeof rawWeight === "string" && /^\d{1,9}(?:[.,]\d{1,3})?$/.test(rawWeight.trim())
+        ? normalizePosTransactionWeight(rawWeight)
+        : null;
+      if (rawWeight != null && !weight) {
+        throw new CheckoutValidationError("Tukar Tambah: berat barang masuk harus lebih dari 0 gram, maksimal tiga desimal.");
+      }
       return {
         method,
         amount,
+        ...(weight ? { tradeInWeightGram: weight } : {}),
         receivedAmount: null,
         changeAmount: 0,
         provider: null,

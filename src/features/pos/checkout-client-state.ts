@@ -284,6 +284,7 @@ export function createCheckoutPayload(input: {
     itemIds: submission.items.map((item) => item.id),
     itemPricing: submission.items.map(getPosCartPricingInput),
     payments: submission.payments.map((payment) => ({
+      tradeInWeightGram: payment.tradeInWeightGram,
       method: payment.method,
       amount: payment.amount,
       manualPaymentProfileId: payment.manualPaymentProfileId,

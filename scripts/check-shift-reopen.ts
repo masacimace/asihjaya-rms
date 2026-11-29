@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { buildClosingReportFigures } from "../src/features/closing-reports/figures";
 
 const root = process.cwd();
 const read = (rel: string) => readFileSync(path.join(root, rel), "utf8");
@@ -21,6 +22,38 @@ const weeklySource = read(
 const monthlySource = read(
   "src/server/integrations/telegram/telegram-monthly-service.ts",
 );
+
+const closingFigures = buildClosingReportFigures({
+  salesAmount: "5000000",
+  saleItems: [
+    { invoice: "INV-1", snapshot: { sku: "A", weightGram: "4.980", storedWeightGram: "5.000", purityPercent: "40", color: "Putih" } },
+    { invoice: "INV-1", snapshot: { sku: "B", weightGram: "10.125", categoryCode: "PRECIOUS_METAL" } },
+    { invoice: "INV-2", snapshot: { sku: "C", weightGram: "0.001", purityPercent: "30" } },
+    { invoice: "INV-2", snapshot: { sku: "D", purityPercent: "70" } },
+  ],
+  buybackAmount: "800000",
+  buybackItems: [{ weightGram: "2.140" }],
+  payments: [
+    { method: "cash", provider: null, amount: "2000000", metadata: {} },
+    { method: "trade_in", provider: null, amount: "1500000", metadata: { tradeInWeightGram: "4.000" } },
+    { method: "trade_in", provider: null, amount: "500000", metadata: {} },
+    { method: "bank_transfer", provider: "Bank BCA", amount: "750000", metadata: {} },
+    { method: "debit_card", provider: "manual", amount: "250000", metadata: { manualPaymentProfile: { name: "EDC BCA" } } },
+  ],
+  cashOut: [{ category: "meal", amount: "75000" }, { category: "meal", amount: "5000" }],
+});
+assert.deepEqual(closingFigures.sales, { amount: "5000000", grams: "15.106", missingWeight: 1 });
+assert.deepEqual(closingFigures.incoming, { amount: "2800000", grams: "6.140" });
+assert.deepEqual(closingFigures.tradeIn, { amount: "2000000", grams: "4.000", missingWeight: 1 });
+assert.equal(closingFigures.atm.amount, "1000000");
+assert.equal(closingFigures.atm.banks.find((row) => row.label === "BCA")?.amount, "1000000");
+assert.equal(closingFigures.soldByWeight.find((row) => row.label === "40% SA")?.grams, "4.980");
+assert.equal(closingFigures.soldByWeight.find((row) => row.label === "LM")?.grams, "10.125");
+assert.deepEqual(closingFigures.reweigh, {
+  grams: "-0.020",
+  items: [{ invoice: "INV-1", sku: "A", before: "5.000", after: "4.980", difference: "-0.020" }],
+});
+assert.deepEqual(closingFigures.expenses, [{ label: "Uang makan", amount: "80000" }]);
 
 function contains(source: string, value: string, label: string) {
   assert.ok(source.includes(value), `${label} belum ditemukan.`);
@@ -359,18 +392,27 @@ async function checkDatabase() {
     )
     .limit(1);
   assert.ok(rev1?.supersededAt, "Revision 1 harus superseded setelah reopen.");
+  assert.equal(rev1.closingReport, null, "Closing lama tetap bisa dibaca tanpa data laporan baru.");
+  await db.insert(cashMovements).values({
+    shiftId, type: "cash_out", amount: "75000", referenceType: "manual",
+    category: "meal", reason: "Uang makan", createdBy: managerId,
+  });
 
   await closeShiftWithReconciliation({
     auth,
     shiftId,
-    actualCash: 500000,
+    actualCash: 425000,
     varianceReason: null,
     source: "pos.close_shift",
     requestMetadata: { ipAddress: null, userAgent: "reopen-test" },
   });
 
   const currentSnapshots = await db
-    .select({ revision: financeClosingSnapshots.revision })
+    .select({
+      revision: financeClosingSnapshots.revision,
+      closingReport: financeClosingSnapshots.closingReport,
+      actualCash: financeClosingSnapshots.actualCash,
+    })
     .from(financeClosingSnapshots)
     .where(
       and(
@@ -382,6 +424,9 @@ async function checkDatabase() {
     currentSnapshots.map((row) => row.revision),
     [2],
   );
+  assert.equal(currentSnapshots[0]?.actualCash, "425000");
+  assert.equal(currentSnapshots[0]?.closingReport?.cashOpening, "500000");
+  assert.deepEqual(currentSnapshots[0]?.closingReport?.expenses, [{ label: "Uang makan", amount: "75000" }]);
 
   const [revisionTwoDelivery] = await db
     .select()
@@ -449,6 +494,26 @@ async function checkDatabase() {
     1,
     "Reopen tidak boleh membuat modal/opening_balance baru.",
   );
+
+  await db.insert(cashMovements).values({
+    shiftId, type: "cash_out", amount: "5000", referenceType: "manual",
+    category: "security", reason: "Keamanan", createdBy: managerId,
+  });
+  await closeShiftWithReconciliation({
+    auth, shiftId, actualCash: 420000, varianceReason: null, source: "pos.close_shift",
+    requestMetadata: { ipAddress: null, userAgent: "reopen-test" },
+  });
+  const reportRevisions = await db.select().from(financeClosingSnapshots)
+    .where(eq(financeClosingSnapshots.shiftId, shiftId));
+  const previousReport = reportRevisions.find((row) => row.revision === 2);
+  const finalReport = reportRevisions.find((row) => row.revision === 3);
+  assert.ok(previousReport?.supersededAt);
+  assert.deepEqual(previousReport.closingReport?.expenses, [{ label: "Uang makan", amount: "75000" }]);
+  assert.equal(finalReport?.supersededAt, null);
+  assert.equal(finalReport?.actualCash, "420000");
+  assert.deepEqual(finalReport?.closingReport?.expenses, [
+    { label: "Keamanan", amount: "5000" }, { label: "Uang makan", amount: "75000" },
+  ]);
 
   console.log(
     "Controlled shift reopen database contract passed: same shift, permission guard, cancellation, superseded snapshot, revision 2 closing, silent reopen, dan cash continuity.",

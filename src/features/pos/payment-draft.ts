@@ -10,6 +10,7 @@ export type PosPaymentDraft = {
   method: PosManualPaymentMethod;
   methodLabel: string;
   amount: number;
+  tradeInWeightGram?: string | null;
   manualPaymentProfileId: string | null;
   manualPaymentProfileName: string | null;
   verificationConfirmed: boolean;

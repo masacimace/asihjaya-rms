@@ -58,6 +58,7 @@ import { getPosWorkspaceState } from "@/features/pos/workspace-state";
 import {
   getPosCartPricingInput,
   getPosCartPricingTotals,
+  normalizePosTransactionWeight,
 } from "@/features/pos/transaction-pricing";
 
 type PosWorkspaceProps = {
@@ -86,7 +87,6 @@ export function PosWorkspace({
   const [activeCategoryId, setActiveCategoryId] = useState("all");
   const [isCategoryPickerOpen, setIsCategoryPickerOpen] = useState(false);
   const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
-  const [isCloseShiftPanelOpen, setIsCloseShiftPanelOpen] = useState(false);
   const {
     cartItems,
     setCartItems,
@@ -164,6 +164,8 @@ export function PosWorkspace({
     setCustomerDepositInInput,
     paymentNoteInput,
     setPaymentNoteInput,
+    tradeInWeightInput,
+    setTradeInWeightInput,
     paymentFeedback,
     setPaymentFeedback,
     isAddingPayment,
@@ -544,7 +546,14 @@ export function PosWorkspace({
       return;
     }
 
+    const tradeInWeightGram = selectedMethod === "trade_in"
+      ? normalizePosTransactionWeight(tradeInWeightInput)
+      : null;
     if (selectedMethod === "trade_in") {
+      if (!tradeInWeightGram) {
+        setPaymentFeedback("Isi berat barang Tukar Tambah terlebih dahulu.");
+        return;
+      }
       if (!selectedCustomer) {
         setPaymentFeedback("Pilih customer terdaftar agar rincian Tukar Tambah tersedia di portal pelanggan.");
         return;
@@ -600,6 +609,7 @@ export function PosWorkspace({
             selectedMethod === "cash" ? null : (selectedProfile?.name ?? null),
           verificationConfirmed: false,
           receivedAmount: selectedMethod === "cash" ? inputAmount : null,
+          ...(tradeInWeightGram ? { tradeInWeightGram } : {}),
           changeAmount,
           provider:
             selectedMethod === "cash" ? null : (selectedProfile?.provider ?? null),
@@ -767,10 +777,6 @@ export function PosWorkspace({
       context,
       canManageShifts,
       canContinueShift,
-      isCloseShiftPanelOpen,
-      onToggleCloseShiftPanel: () =>
-        setIsCloseShiftPanelOpen((isOpen) => !isOpen),
-      onCloseShiftPanel: () => setIsCloseShiftPanelOpen(false),
     },
     sidePanel: {
       isMobileOpen: isMobileCartOpen,
@@ -823,6 +829,7 @@ export function PosWorkspace({
         selectedProfileId: selectedPaymentProfileId,
         amountInput: paymentAmountInput,
         noteInput: paymentNoteInput,
+        tradeInWeightInput,
         paymentFeedback,
         canFinalizePayment,
         isCheckoutPending: isCheckoutPending || isCheckoutRecovering,
@@ -835,6 +842,7 @@ export function PosWorkspace({
         onCustomerDepositUsedInputChange: changeCustomerDepositUsed,
         onCustomerDepositInInputChange: changeCustomerDepositIn,
         onNoteInputChange: setPaymentNoteInput,
+        onTradeInWeightInputChange: setTradeInWeightInput,
         onAddPayment: addPayment,
         onRemovePayment: removePayment,
         onResetPayments: resetPayments,

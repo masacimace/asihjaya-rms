@@ -239,6 +239,13 @@
       "when": 1794896861905,
       "tag": "0033_inventory_label_alias",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795984475486,
+      "tag": "0034_daily_closing_report",
+      "breakpoints": true
     }
   ]
 }

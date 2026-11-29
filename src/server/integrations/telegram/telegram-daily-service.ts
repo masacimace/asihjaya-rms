@@ -24,6 +24,7 @@ import {
   type TelegramReportSummary,
 } from "@/server/integrations/telegram/telegram-report-summary";
 import { getBusinessDateTimeForKey } from "@/lib/time/business-time";
+import type { ClosingReportSnapshot } from "@/features/closing-reports/contracts";
 
 export type FinalizeTelegramDailyFinanceInput = {
   integrationEnabled: boolean;
@@ -41,6 +42,7 @@ export type FinalizeTelegramDailyFinanceInput = {
   expectedCash: number;
   actualCash: number;
   cashVariance: number;
+  closingReport?: ClosingReportSnapshot;
 };
 
 export type FinalizeTelegramDailyFinanceResult = {
@@ -262,6 +264,7 @@ async function persistFinanceSnapshot(
       outletId: input.outletId,
       businessDate: input.businessDate,
       revision,
+      closingReport: input.closingReport,
       grossSales: integerString(metrics.grossSales),
       discountTotal: integerString(metrics.discountTotal),
       netSales: integerString(metrics.netSales),

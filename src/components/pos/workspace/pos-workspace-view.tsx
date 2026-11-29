@@ -15,7 +15,6 @@ import {
 import { PosPaymentPanel } from "@/components/pos/workspace/pos-payment-panel";
 import { PosQuickCustomerDialog } from "@/components/pos/workspace/pos-quick-customer-dialog";
 import {
-  PosCloseShiftCard,
   PosContextNotice,
   PosOpenShiftCard,
   PosReopenShiftCard,
@@ -38,9 +37,6 @@ type PosWorkspaceShiftProps = {
   context: PosOperationalContext;
   canManageShifts: boolean;
   canContinueShift: boolean;
-  isCloseShiftPanelOpen: boolean;
-  onToggleCloseShiftPanel: () => void;
-  onCloseShiftPanel: () => void;
 };
 
 type PosWorkspaceSidePanelProps = {
@@ -101,8 +97,6 @@ export function PosWorkspaceView({
             context={shifts.context}
             canManageShifts={shifts.canManageShifts}
             canContinueShift={shifts.canContinueShift}
-            isCloseShiftPanelOpen={shifts.isCloseShiftPanelOpen}
-            onCloseShiftClick={shifts.onToggleCloseShiftPanel}
           />
 
           {shifts.canContinueShift && shifts.context.reopenCandidate ? (
@@ -113,14 +107,6 @@ export function PosWorkspaceView({
             <PosOpenShiftCard context={shifts.context} />
           ) : null}
 
-          {shifts.canManageShifts &&
-          shifts.isCloseShiftPanelOpen &&
-          shifts.context.activeShift ? (
-            <PosCloseShiftCard
-              context={shifts.context}
-              onCancel={shifts.onCloseShiftPanel}
-            />
-          ) : null}
         </PosCatalogPanel>
 
         <aside className="hidden min-h-0 overflow-y-auto bg-white lg:block">

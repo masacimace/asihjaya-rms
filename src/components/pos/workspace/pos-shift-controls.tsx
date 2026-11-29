@@ -10,9 +10,10 @@ import {
 import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { QuickCashButton } from "@/components/cash-movements/quick-cash-button";
 
 import {
-  closePosShiftAction,
   openPosShiftAction,
   reopenPosShiftAction,
 } from "@/app/actions/pos";
@@ -27,12 +28,8 @@ import {
 } from "@/features/pos/payment-draft";
 import {
   formatPosShiftOpenedAt,
-  getPosShiftCashReconciliation,
-  type PosShiftVarianceTone,
 } from "@/features/pos/shift-view-state";
 import { cn } from "@/lib/utils";
-
-const CASH_VARIANCE_QUICK_REASONS = ["Menggunakan kas cadangan toko."] as const;
 
 const CONTINUE_SHIFT_QUICK_REASONS = [
   "Toko masih beroperasi.",
@@ -158,42 +155,14 @@ function ReopenShiftSubmitButton({ disabled = false }: { disabled?: boolean }) {
   );
 }
 
-function CloseShiftSubmitButton({ disabled = false }: { disabled?: boolean }) {
-  const { pending } = useFormStatus();
-
-  return (
-    <button
-      type="submit"
-      disabled={pending || disabled}
-      className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-wait disabled:opacity-70 sm:w-auto"
-    >
-      {pending ? (
-        <>
-          <LoaderCircle className="size-4 animate-spin" />
-          Menutup shift...
-        </>
-      ) : (
-        <>
-          <StopCircle className="size-4" />
-          Closing Shift
-        </>
-      )}
-    </button>
-  );
-}
-
 export function PosContextNotice({
   context,
   canManageShifts,
   canContinueShift,
-  onCloseShiftClick,
-  isCloseShiftPanelOpen = false,
 }: {
   context: PosOperationalContext;
   canManageShifts: boolean;
   canContinueShift: boolean;
-  onCloseShiftClick?: () => void;
-  isCloseShiftPanelOpen?: boolean;
 }) {
   if (!context.outlet) {
     return (
@@ -271,20 +240,21 @@ export function PosContextNotice({
             Katalog real-time
           </span>
 
+          {canManageShifts && context.outlet && context.register ? (
+            <QuickCashButton shifts={[{
+              id: context.activeShift.id,
+              outletName: context.outlet.name,
+              registerName: context.register.name,
+            }]} />
+          ) : null}
           {canManageShifts ? (
-            <button
-              type="button"
-              onClick={onCloseShiftClick}
-              className={cn(
-                "inline-flex h-9 items-center justify-center gap-2 rounded-xl px-3 text-xs font-semibold transition",
-                isCloseShiftPanelOpen
-                  ? "bg-black text-white hover:bg-black/80"
-                  : "bg-red-600 text-white hover:bg-red-700",
-              )}
+            <Link
+              href="/pos/shift#tutup-shift"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700"
             >
               <StopCircle className="size-3.5" />
-              {isCloseShiftPanelOpen ? "Sembunyikan" : "Menu Shift"}
-            </button>
+              Tutup Shift
+            </Link>
           ) : null}
         </div>
       </div>
@@ -514,225 +484,6 @@ export function PosReopenShiftCard({
             dibuat saat closing berikutnya.
           </p>
           <ReopenShiftSubmitButton disabled={reason.length < 5} />
-        </div>
-      </form>
-    </section>
-  );
-}
-
-function getVarianceClassName(tone: PosShiftVarianceTone) {
-  switch (tone) {
-    case "balanced":
-      return "border-emerald-200 bg-emerald-50 text-emerald-800";
-    case "surplus":
-      return "border-amber-200 bg-amber-50 text-amber-800";
-    case "shortage":
-      return "border-red-200 bg-red-50 text-red-700";
-    default:
-      return "border-[var(--border)] bg-neutral-50 text-neutral-700";
-  }
-}
-
-export function PosCloseShiftCard({
-  context,
-  onCancel,
-}: {
-  context: PosOperationalContext;
-  onCancel?: () => void;
-}) {
-  const router = useRouter();
-  const [state, formAction] = useActionState(
-    closePosShiftAction,
-    initialPosShiftActionState,
-  );
-  const [actualCashAmount, setActualCashAmount] = useState<number | null>(null);
-  const [reasonPreset, setReasonPreset] = useState<string>("");
-  const [otherReason, setOtherReason] = useState("");
-
-  useEffect(() => {
-    if (state.status === "success") {
-      onCancel?.();
-      router.refresh();
-    }
-  }, [onCancel, router, state.status]);
-
-  if (!context.outlet || !context.register || !context.activeShift) {
-    return null;
-  }
-
-  const expectedCash =
-    context.activeShift.expectedCash ?? context.activeShift.openingCash;
-  const reconciliation = getPosShiftCashReconciliation({
-    expectedCash,
-    actualCashAmount,
-  });
-  const isNegativeExpected = reconciliation.expectedCashAmount < 0;
-  const hasVariance =
-    reconciliation.cashVarianceAmount !== null &&
-    reconciliation.cashVarianceAmount !== 0;
-  const varianceReason =
-    reasonPreset === OTHER_REASON ? otherReason.trim() : reasonPreset;
-  const canClose =
-    actualCashAmount !== null && (!hasVariance || varianceReason.length >= 5);
-
-  function handleActualCashChange(value: number | null) {
-    setActualCashAmount(value);
-    setReasonPreset("");
-    setOtherReason("");
-  }
-
-  return (
-    <section className="mb-4 rounded-2xl border border-red-100 bg-white p-4 sm:p-5">
-      <div className="flex items-start gap-3">
-        <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-red-50 text-red-600">
-          <StopCircle className="size-5" />
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <h2 className="font-semibold text-neutral-950">Closing Shift POS</h2>
-          <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
-            Rekonsiliasi kas untuk {context.register.name}. Input kas fisik
-            sesuai uang yang benar-benar ada di drawer.
-          </p>
-        </div>
-      </div>
-
-      <form action={formAction} className="mt-4 space-y-4">
-        <input type="hidden" name="shiftId" value={context.activeShift.id} />
-        <input type="hidden" name="registerId" value={context.register.id} />
-        <input type="hidden" name="varianceReason" value={varianceReason} />
-
-        <ActionMessage state={state} />
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-          <label className="block text-sm">
-            <span className="mb-2 block font-medium text-neutral-800">
-              Nominal Expected
-            </span>
-            <CurrencyFormInput
-              name="actualCash"
-              placeholder="Contoh: 2.500.000"
-              onValueChange={handleActualCashChange}
-              className="h-11 w-full rounded-xl border border-[var(--border)] bg-white px-3 text-sm text-neutral-950 outline-none transition placeholder:text-neutral-400 focus:border-[var(--accent)] focus:ring-4 focus:ring-[var(--accent-soft)]"
-            />
-            <FieldError message={state.fieldErrors?.actualCash} />
-            <p className="mt-1.5 text-xs text-[var(--muted)]">
-              Jangan memasukkan nominal kas sistem sebagai uang fisik.
-            </p>
-          </label>
-
-          <div className="text-sm">
-            <span className="mb-2 block font-medium text-neutral-800">
-              {isNegativeExpected ? "Penjelasan posisi kas" : "Catatan selisih"}
-              {hasVariance ? <span className="text-red-600"> *</span> : null}
-            </span>
-            {hasVariance ? (
-              <>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {CASH_VARIANCE_QUICK_REASONS.map((option) => (
-                    <button
-                      key={option}
-                      type="button"
-                      onClick={() => setReasonPreset(option)}
-                      className={cn(
-                        "rounded-xl border px-3 py-2 text-left text-xs transition",
-                        reasonPreset === option
-                          ? "border-amber-500 bg-amber-50 font-semibold text-amber-950"
-                          : "border-[var(--border)] bg-white text-neutral-700 hover:bg-neutral-50",
-                      )}
-                    >
-                      {option}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => setReasonPreset(OTHER_REASON)}
-                    className={cn(
-                      "rounded-xl border px-3 py-2 text-left text-xs transition",
-                      reasonPreset === OTHER_REASON
-                        ? "border-amber-500 bg-amber-50 font-semibold text-amber-950"
-                        : "border-[var(--border)] bg-white text-neutral-700 hover:bg-neutral-50",
-                    )}
-                  >
-                    Lainnya
-                  </button>
-                </div>
-                {reasonPreset === OTHER_REASON ? (
-                  <input
-                    value={otherReason}
-                    onChange={(event) => setOtherReason(event.target.value)}
-                    maxLength={500}
-                    placeholder="Jelaskan selisih kas..."
-                    className="mt-2 h-11 w-full rounded-xl border border-[var(--border)] bg-white px-3 text-sm text-neutral-950 outline-none transition placeholder:text-neutral-400 focus:border-[var(--accent)] focus:ring-4 focus:ring-[var(--accent-soft)]"
-                  />
-                ) : null}
-                {!varianceReason ? (
-                  <p className="mt-1.5 text-xs text-amber-700">
-                    Pilih satu penjelasan sebelum closing.
-                  </p>
-                ) : null}
-              </>
-            ) : (
-              <p className="rounded-xl border border-[var(--border)] bg-neutral-50 px-3 py-3 text-xs text-[var(--muted)]">
-                Tidak perlu catatan jika kas fisik sama dengan posisi kas
-                sistem.
-              </p>
-            )}
-            <FieldError message={state.fieldErrors?.varianceReason} />
-          </div>
-        </div>
-
-        <div
-          className={cn(
-            "grid gap-3 rounded-2xl border p-3 text-sm sm:grid-cols-3",
-            getVarianceClassName(reconciliation.tone),
-          )}
-        >
-          <div>
-            <p className="text-[10px] !font-medium uppercase text-current/60">
-              Nominal Expected
-            </p>
-            <p className="mt-1 !font-medium text-neutral-950">
-              {formatCurrency(reconciliation.expectedCashAmount)}
-            </p>
-          </div>
-          <div>
-            <p className="text-[10px] font-semibold uppercase text-current/60">
-              Saldo Cash (Opening / Closing)
-            </p>
-            <p className="mt-1 !font-medium text-neutral-950">
-              {actualCashAmount === null
-                ? "-----"
-                : formatCurrency(actualCashAmount)}
-            </p>
-          </div>
-          <div>
-            <p className="text-[10px] !font-medium uppercase text-current/60">
-              Selisih Saldo (Closing)
-            </p>
-            <p className="mt-1 !font-medium text-neutral-950">
-              {reconciliation.cashVarianceLabel}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-3 border-t border-[var(--border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs leading-5 text-[var(--muted)]">
-            Posisi kas sistem dihitung dari modal awal, cash sale, kas
-            masuk/keluar, refund, dan payout cash seperti Buyback.
-          </p>
-
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            {onCancel ? (
-              <button
-                type="button"
-                onClick={onCancel}
-                className="flex h-11 w-full items-center justify-center rounded-xl border border-[var(--border)] px-4 text-sm font-semibold text-neutral-700 transition hover:bg-neutral-50 sm:w-auto"
-              >
-                Batal
-              </button>
-            ) : null}
-            <CloseShiftSubmitButton disabled={!canClose} />
-          </div>
         </div>
       </form>
     </section>

@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -8,6 +8,8 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { auditLogs, cashMovements, outlets, registers, shifts } from "@/db/schema";
 import {
+  cashMovementCategoryLabels,
+  isCashMovementCategory,
   isUuid,
   type AdminCashMovementActionState,
   type ManualCashMovementType,
@@ -15,6 +17,8 @@ import {
 import { notifyManualCashMovementCreated } from "@/features/notifications/cash";
 import {
   hasAnyPermission,
+  hasPermission,
+  requireAnyPermission,
   requirePermission,
   type AuthContext,
 } from "@/lib/auth/session";
@@ -83,6 +87,7 @@ function revalidateCashPages() {
   revalidatePath(CASH_DASHBOARD_PATH);
   revalidatePath("/admin/operasional/shift");
   revalidatePath("/pos");
+  revalidatePath("/pos/shift");
 }
 
 export async function createAdminCashMovementAction(
@@ -94,11 +99,39 @@ export async function createAdminCashMovementAction(
   if (!ensureCashManagementAccess(auth)) {
     return failure("Akun ini belum memiliki akses untuk mencatat pergerakan kas.");
   }
+  const result = await recordCashMovement(auth, formData, "admin.cash_movements.create");
+  if (result.status === "success") redirectWithMessage("success", result.message ?? "");
+  return result;
+}
 
+export async function createQuickCashMovementAction(
+  _previousState: AdminCashMovementActionState,
+  formData: FormData,
+): Promise<AdminCashMovementActionState> {
+  const auth = await requireAnyPermission(["admin.access", "pos.access"]);
+  if (hasPermission(auth, "admin.access") && ensureCashManagementAccess(auth)) {
+    return recordCashMovement(auth, formData, "admin.cash_movements.create");
+  }
+  if (hasPermission(auth, "pos.access") && hasPermission(auth, "shifts.manage")) {
+    return recordCashMovement(auth, formData, "pos.cash_movements.create");
+  }
+  return failure("Akun ini belum memiliki akses untuk mencatat pergerakan kas.");
+}
+
+async function recordCashMovement(
+  auth: AuthContext,
+  formData: FormData,
+  source: "admin.cash_movements.create" | "pos.cash_movements.create",
+): Promise<AdminCashMovementActionState> {
   const shiftId = readText(formData, "shiftId");
   const type = parseManualMovementType(readText(formData, "type"));
-  const amount = parseCashAmountInput(readText(formData, "amount"));
-  const reason = readText(formData, "reason").slice(0, 500);
+  const rawAmount = readText(formData, "amount");
+  const amount = /^\d+(?:\.\d{3})*$/.test(rawAmount) ? parseCashAmountInput(rawAmount) : Number.NaN;
+  const rawCategory = readText(formData, "category");
+  const category = type === "cash_out" && isCashMovementCategory(rawCategory) ? rawCategory : null;
+  const reason = category && category !== "other"
+    ? cashMovementCategoryLabels[category]
+    : readText(formData, "reason").slice(0, 500);
 
   const fieldErrors: Record<string, string> = {};
 
@@ -108,6 +141,9 @@ export async function createAdminCashMovementAction(
 
   if (!type) {
     fieldErrors.type = "Pilih tipe kas masuk atau kas keluar.";
+  }
+  if (rawCategory && !isCashMovementCategory(rawCategory)) {
+    fieldErrors.category = "Pilih kategori kas yang valid.";
   }
 
   if (!Number.isSafeInteger(amount) || amount <= 0) {
@@ -139,7 +175,6 @@ export async function createAdminCashMovementAction(
       registerId: registers.id,
       registerCode: registers.code,
       registerName: registers.name,
-      expectedCash: shifts.expectedCash,
     })
     .from(shifts)
     .innerJoin(outlets, eq(shifts.outletId, outlets.id))
@@ -168,6 +203,12 @@ export async function createAdminCashMovementAction(
 
   try {
     createdMovementId = await db.transaction(async (transaction) => {
+      const [activeShift] = await transaction.select({ id: shifts.id })
+        .from(shifts)
+        .where(and(eq(shifts.id, shift.id), eq(shifts.status, "open")))
+        .for("update");
+      if (!activeShift) return null;
+
       const now = new Date();
       const movementRows = await transaction
         .insert(cashMovements)
@@ -178,6 +219,7 @@ export async function createAdminCashMovementAction(
           referenceType: "manual",
           referenceId: null,
           reason,
+          category,
           createdBy: auth.user.id,
           createdAt: now,
         })
@@ -194,7 +236,7 @@ export async function createAdminCashMovementAction(
       await transaction
         .update(shifts)
         .set({
-          expectedCash: String(Number(shift.expectedCash ?? 0) + expectedCashDelta),
+          expectedCash: sql`coalesce(${shifts.expectedCash}, ${shifts.openingCash}) + ${expectedCashDelta}`,
           updatedAt: now,
         })
         .where(eq(shifts.id, shift.id));
@@ -217,12 +259,13 @@ export async function createAdminCashMovementAction(
           type,
           amount,
           reason,
+          category,
           expectedCashDelta,
         },
         ipAddress: requestMetadata.ipAddress,
         userAgent: requestMetadata.userAgent,
         metadata: {
-          source: "admin.cash_movements.create",
+          source,
         },
       });
 
@@ -236,32 +279,29 @@ export async function createAdminCashMovementAction(
     );
   }
 
-  if (createdMovementId) {
-    await notifyManualCashMovementCreated({
-      organizationId: auth.organization.id,
-      outletId: shift.outletId,
-      shiftId: shift.id,
-      movementId: createdMovementId,
-      type,
-      amount,
-      reason,
-      outletName: shift.outletName,
-      registerName: shift.registerName,
-      createdByName: auth.user.fullName,
-    });
+  if (!createdMovementId) {
+    return failure("Shift sudah ditutup. Pilih shift yang aktif.");
   }
+
+  await notifyManualCashMovementCreated({
+    organizationId: auth.organization.id,
+    outletId: shift.outletId,
+    shiftId: shift.id,
+    movementId: createdMovementId,
+    type,
+    amount,
+    reason,
+    outletName: shift.outletName,
+    registerName: shift.registerName,
+    createdByName: auth.user.fullName,
+  });
 
   revalidateCashPages();
 
   const directionLabel = type === "cash_in" ? "Kas masuk" : "Kas keluar";
 
-  redirectWithMessage(
-    "success",
-    `${directionLabel} ${formatMoney(amount)} berhasil dicatat untuk ${shift.outletName} / ${shift.registerName}.`,
-  );
-
   return {
     status: "success",
-    message: `Pergerakan kas ${createdMovementId} berhasil dicatat.`,
+    message: `${directionLabel} ${formatMoney(amount)} berhasil dicatat untuk ${shift.outletName} / ${shift.registerName}.`,
   };
 }

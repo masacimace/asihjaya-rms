@@ -41,7 +41,9 @@ import {
 import { MetalPriceRateDrawer } from "@/components/pricing/metal-price-rate-drawer";
 import { getBuybackPriceRateSettingsData } from "@/features/pricing/buyback-price-rates";
 import { getMetalPriceRateSettingsData } from "@/features/pricing/metal-price-rates";
-import { hasPermission, requirePermission } from "@/lib/auth/session";
+import { hasAnyPermission, hasPermission, requirePermission } from "@/lib/auth/session";
+import { QuickCashButton } from "@/components/cash-movements/quick-cash-button";
+import { getQuickCashShifts } from "@/features/cash-movements/queries";
 import { getGoldReference } from "@/server/integrations/gold-reference/emas-api";
 
 export const metadata = {
@@ -299,6 +301,8 @@ export default async function AdminDashboardPage({
     resolvedSearchParams.range,
   );
   const canManagePricing = hasPermission(auth, "pricing.manage");
+  const canRecordCash = hasAnyPermission(auth, ["shifts.manage", "payments.manage"]);
+  const quickCashShifts = canRecordCash ? await getQuickCashShifts(auth) : [];
   const [dashboard, metalPriceRows, buybackPriceRows, goldReference] =
     await Promise.all([
       getAdminDashboardData(auth, selectedRange),
@@ -742,6 +746,7 @@ export default async function AdminDashboardPage({
             <h2 className="font-semibold text-neutral-950">Aksi Cepat</h2>
 
             <div className="mt-4 grid grid-cols-2 gap-2.5">
+              {canRecordCash ? <QuickCashButton shifts={quickCashShifts} /> : null}
               {quickActions.map(({ label, description, href, icon: Icon }) => (
                 <Link
                   key={label}
