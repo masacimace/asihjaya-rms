@@ -67,34 +67,16 @@ function getStatusSummary(status: BuybackHistoryRow["status"]) {
 }
 
 function BuybackImagesPreview({ row }: { row: BuybackHistoryRow }) {
-  const previewItems = row.imagePreviews.slice(0, 3);
-  const hiddenCount = Math.max(row.itemCount - previewItems.length, 0);
-
-  if (previewItems.length === 0) {
-    return (
-      <ProductImage
-        src={null}
-        alt="Foto Buyback belum tersedia"
-        className="size-20 shrink-0 rounded-2xl border border-[var(--border)] sm:size-24"
-      />
-    );
-  }
-
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      {previewItems.map((item) => (
+      {row.imagePreviews.map((item) => (
         <ProductImage
           key={item.buybackItemId}
           src={item.imageUrl}
-          alt={`Foto saat diterima ${item.displayName}`}
+          alt={`Foto produk ${item.displayName}`}
           className="size-16 shrink-0 rounded-xl border border-[var(--border)] sm:size-20"
         />
       ))}
-      {hiddenCount > 0 ? (
-        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-neutral-100 text-xs font-semibold text-neutral-600">
-          +{hiddenCount}
-        </span>
-      ) : null}
     </div>
   );
 }
@@ -253,7 +235,7 @@ export function BuybackCompactHistoryPanel({
             const processing = getProcessingSummary(row);
             const status = getStatusSummary(row.status);
             const firstItem =
-              row.imagePreviews[0]?.displayName ?? "Produk Buyback";
+              row.firstItemDisplayName ?? "Produk Buyback";
             const additionalItems = Math.max(row.itemCount - 1, 0);
             const pendingProcessingRows =
               processingQuickActions?.rows.filter(
@@ -311,10 +293,17 @@ export function BuybackCompactHistoryPanel({
                 <div className="mt-4 grid min-w-0 gap-4 lg:grid-cols-[220px_minmax(0,1fr)_minmax(260px,0.9fr)] lg:items-start">
                   <div className="min-w-0 rounded-2xl border border-[var(--border)] bg-neutral-50/60 p-3">
                     <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
-                      Foto produk
+                      Produk
                     </p>
-                    <BuybackImagesPreview row={row} />
-                    <p className="mt-3 line-clamp-2 text-xs font-medium leading-5 text-neutral-800">
+                    {row.imagePreviews.length > 0 ? (
+                      <BuybackImagesPreview row={row} />
+                    ) : null}
+                    <p
+                      className={cn(
+                        "line-clamp-2 text-xs font-medium leading-5 text-neutral-800",
+                        row.imagePreviews.length > 0 && "mt-3",
+                      )}
+                    >
                       {firstItem}
                       {additionalItems > 0
                         ? ` + ${additionalItems} item lainnya`

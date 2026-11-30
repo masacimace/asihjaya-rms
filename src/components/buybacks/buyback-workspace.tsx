@@ -3,10 +3,8 @@
 import {
   Banknote,
   Building2,
-  Camera,
   CheckCircle2,
   CircleDollarSign,
-  ImagePlus,
   LoaderCircle,
   PackagePlus,
   PiggyBank,
@@ -19,7 +17,6 @@ import {
   Wrench,
 } from "lucide-react";
 import {
-  type ChangeEvent,
   type ReactNode,
   useActionState,
   useEffect,
@@ -37,7 +34,6 @@ import {
 import { searchBuybackExistingItemsAction } from "@/app/actions/buybacks";
 import { createPosQuickCustomerAction } from "@/app/actions/pos";
 import { BuybackExistingItemImage } from "@/components/buybacks/buyback-existing-item-image";
-import { CameraCaptureModal } from "@/components/media/camera-capture-modal";
 import {
   QuickPriceRateControl,
   type QuickPriceRateRetiredValue,
@@ -244,195 +240,12 @@ type DraftItem = {
   color: string;
   deductionAmount: string;
   totalAmount: string;
-  imageSelected: boolean;
 };
 
 type PayoutState = Record<BuybackPayoutMethod, string> & {
   bankTransferReference: string;
   bankAccountProfileId: string;
 };
-
-function BuybackImageInput({
-  clientKey,
-  error,
-  showCamera = false,
-  onSelectionChange,
-}: {
-  clientKey: string;
-  error?: string;
-  showCamera?: boolean;
-  onSelectionChange: (selected: boolean) => void;
-}) {
-  const galleryInputRef = useRef<HTMLInputElement>(null);
-  const generatedPreviewRef = useRef<string | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [fileName, setFileName] = useState<string | null>(null);
-  const [isCameraOpen, setIsCameraOpen] = useState(false);
-
-  useEffect(
-    () => () => {
-      if (generatedPreviewRef.current) {
-        URL.revokeObjectURL(generatedPreviewRef.current);
-      }
-    },
-    [],
-  );
-
-  function clearGeneratedPreview() {
-    if (generatedPreviewRef.current) {
-      URL.revokeObjectURL(generatedPreviewRef.current);
-      generatedPreviewRef.current = null;
-    }
-  }
-
-  function applySelectedFile(file: File) {
-    clearGeneratedPreview();
-
-    const objectUrl = URL.createObjectURL(file);
-    generatedPreviewRef.current = objectUrl;
-    setPreviewUrl(objectUrl);
-    setFileName(file.name);
-    onSelectionChange(true);
-  }
-
-  function handleGalleryChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0] ?? null;
-    if (!file) return;
-
-    applySelectedFile(file);
-  }
-
-  function handleCameraCapture(file: File) {
-    if (!galleryInputRef.current) return;
-
-    const transfer = new DataTransfer();
-    transfer.items.add(file);
-    galleryInputRef.current.files = transfer.files;
-    applySelectedFile(file);
-  }
-
-  function openImagePicker() {
-    if (!galleryInputRef.current) return;
-    galleryInputRef.current.click();
-  }
-
-  function openCamera() {
-    setIsCameraOpen(true);
-  }
-
-  function removeImage() {
-    clearGeneratedPreview();
-    setPreviewUrl(null);
-    setFileName(null);
-    onSelectionChange(false);
-    if (galleryInputRef.current) galleryInputRef.current.value = "";
-  }
-
-  return (
-    <div>
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <div>
-          <span className="block text-sm font-medium text-neutral-800">
-            Foto Barang *
-          </span>
-          <span className="mt-0.5 block text-[11px] text-[var(--muted)]">
-            Foto kondisi sebelum Cuci/Rongsok · maksimal 5 MB
-          </span>
-        </div>
-        {previewUrl ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
-            <CheckCircle2 className="size-3.5" />
-            Siap
-          </span>
-        ) : null}
-      </div>
-
-      <input
-        ref={galleryInputRef}
-        type="file"
-        name={`itemImage:${clientKey}`}
-        accept="image/jpeg,image/png,image/webp"
-        onChange={handleGalleryChange}
-        className="hidden"
-      />
-      <div
-        className={cn(
-          "grid gap-3 rounded-2xl border p-3 sm:grid-cols-[112px_minmax(0,1fr)]",
-          error
-            ? "border-red-200 bg-red-50/40"
-            : "border-[var(--border)] bg-neutral-50/70",
-        )}
-      >
-        <div className="aspect-square overflow-hidden rounded-xl border border-dashed border-[var(--border)] bg-white">
-          {previewUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={previewUrl}
-              alt="Preview kondisi barang Buyback"
-              className="size-full object-cover"
-            />
-          ) : (
-            <div className="grid size-full place-items-center px-3 text-center text-neutral-400">
-              <div>
-                <Camera className="mx-auto size-6" />
-                <p className="mt-1.5 text-[10px]">Belum ada foto</p>
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="flex min-w-0 flex-col justify-center">
-          <p className="truncate text-xs font-medium text-neutral-700">
-            {fileName ?? "Ambil/pilih foto kondisi barang saat diterima."}
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={openImagePicker}
-              className="inline-flex h-9 items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-white px-3 text-xs font-semibold text-neutral-700 transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
-            >
-              <ImagePlus className="size-4" />
-              {previewUrl ? "Ganti Foto" : "Pilih Foto"}
-            </button>
-            {showCamera ? (
-              <button
-                type="button"
-                onClick={openCamera}
-                className="inline-flex h-9 items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-white px-3 text-xs font-semibold text-neutral-700 transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
-              >
-                <Camera className="size-4" />
-                Ambil Foto
-              </button>
-            ) : null}
-            {previewUrl ? (
-              <button
-                type="button"
-                onClick={removeImage}
-                className="inline-flex h-9 items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 transition hover:bg-red-50"
-              >
-                <Trash2 className="size-4" />
-                Hapus
-              </button>
-            ) : null}
-          </div>
-          {error ? (
-            <p className="mt-2 text-xs font-medium text-red-700">{error}</p>
-          ) : null}
-        </div>
-      </div>
-
-      {showCamera ? (
-        <CameraCaptureModal
-          isOpen={isCameraOpen}
-          title="Ambil Foto Barang Buyback"
-          description="Foto kondisi barang sebelum Cuci/Rongsok menggunakan kamera belakang."
-          onClose={() => setIsCameraOpen(false)}
-          onCapture={handleCameraCapture}
-        />
-      ) : null}
-    </div>
-  );
-}
 
 function createClientKey(prefix: string) {
   const suffix =
@@ -459,7 +272,6 @@ function createExternalDraft(): DraftItem {
     color: "",
     deductionAmount: "",
     totalAmount: "",
-    imageSelected: false,
   };
 }
 
@@ -488,7 +300,6 @@ function mapExistingItem(
     color: activeColor ?? item.color ?? "",
     deductionAmount: "",
     totalAmount: "",
-    imageSelected: false,
   };
 }
 
@@ -536,8 +347,7 @@ function isDraftItemComplete(item: DraftItem) {
     purity <= 100 &&
     item.color.trim().length > 0 &&
     validInternalPricing &&
-    getItemAmount(item) > 0 &&
-    item.imageSelected
+    getItemAmount(item) > 0
   );
 }
 
@@ -839,7 +649,7 @@ export function BuybackWorkspace({
     setExistingQuery("");
     setExistingResults([]);
     setFeedback(
-      `${item.sku} ditambahkan. Pilih Cuci/Rongsok, cek data fisik, isi Potongan, cek Total Harga otomatis, lalu ambil foto kondisi barang.`,
+      `${item.sku} ditambahkan. Pilih Cuci/Rongsok, cek data fisik, isi Potongan, dan periksa Total Harga otomatis.`,
     );
   }
 
@@ -1044,7 +854,7 @@ export function BuybackWorkspace({
               </h2>
               <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
                 Input dibuat sederhana: nama, Cuci/Rongsok, kategori, warna,
-                kadar, berat, total harga, dan foto.
+                kadar, berat, dan total harga.
               </p>
             </div>
             <button
@@ -1530,19 +1340,6 @@ export function BuybackWorkspace({
                         </label>
                       </>
                     )}
-
-                    <div className="lg:col-span-2">
-                      <BuybackImageInput
-                        clientKey={item.clientKey}
-                        showCamera
-                        error={
-                          state.fieldErrors?.[`items.${item.clientKey}.image`]
-                        }
-                        onSelectionChange={(imageSelected) =>
-                          updateItem(item.clientKey, { imageSelected })
-                        }
-                      />
-                    </div>
                   </div>
 
                   <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-neutral-950 px-4 py-3 text-white">
@@ -1774,8 +1571,7 @@ export function BuybackWorkspace({
           ) : null}
           {items.length > 0 && !items.every(isDraftItemComplete) ? (
             <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
-              Lengkapi semua data barang dan foto kondisi sebelum menyelesaikan
-              Buyback.
+              Lengkapi data semua barang sebelum menyelesaikan Buyback.
             </p>
           ) : null}
           {payoutAmounts.bank_transfer > 0 && !payouts.bankAccountProfileId ? (

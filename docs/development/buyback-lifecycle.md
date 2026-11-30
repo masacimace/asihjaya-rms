@@ -74,8 +74,9 @@ Operator-facing fields include:
 - color;
 - purity;
 - weight;
-- final Total Harga;
-- acquisition photo.
+- final Total Harga.
+
+The operator photographs the result when completing Cuci/Rongsok. That photo becomes the current item photo in Inventory and POS.
 
 Quantity is effectively one physical item per Buyback item.
 
@@ -175,7 +176,7 @@ Truth at Buyback acquisition time:
 ```text
 buyback_items acquisition fields
 buyback_items.snapshot
-acquisition photo
+optional acquisition photo for older transactions
 ```
 
 A later processing result must not rewrite this perspective.

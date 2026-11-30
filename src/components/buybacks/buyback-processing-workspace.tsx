@@ -330,8 +330,8 @@ function ResultImageInput({ error }: { error?: string }) {
         </div>
         <div className="flex flex-col justify-center">
           <p className="text-xs leading-5 text-[var(--muted)]">
-            Foto ini menjadi foto Physical Item setelah proses selesai dan
-            menjadi pembanding terhadap foto saat Buyback diterima.
+            Foto hasil ini akan tampil untuk barang yang sudah tersedia di
+            Inventaris dan POS.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button
@@ -674,7 +674,12 @@ export function ProcessingDrawer({
                   Barang saat Buyback diterima
                 </p>
               </div>
-              <div className="grid gap-4 sm:grid-cols-[150px_minmax(0,1fr)]">
+              <div
+                className={cn(
+                  "grid gap-4",
+                  row.beforeImageUrl && "sm:grid-cols-[150px_minmax(0,1fr)]",
+                )}
+              >
                 {row.beforeImageUrl ? (
                   <ImageLightbox
                     src={row.beforeImageUrl}
@@ -689,11 +694,7 @@ export function ProcessingDrawer({
                       className="size-full object-cover"
                     />
                   </ImageLightbox>
-                ) : (
-                  <div className="grid aspect-square place-items-center overflow-hidden rounded-2xl border border-[var(--border)] bg-white text-xs text-[var(--muted)]">
-                    Foto tidak tersedia
-                  </div>
-                )}
+                ) : null}
                 <div>
                   <h3 className="font-semibold text-neutral-950">
                     {row.sourceDisplayName}
@@ -1461,16 +1462,18 @@ export function BuybackProcessingWorkspace({
 
                     <div className="mt-4 grid min-w-0 gap-4 lg:grid-cols-[220px_minmax(0,1fr)_minmax(270px,0.9fr)] lg:items-start">
                       <div className="min-w-0 rounded-2xl border border-[var(--border)] bg-neutral-50/60 p-3">
-                        <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
-                          Foto produk
+                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                          Barang diterima
                         </p>
-                        <ProcessingProductImage
-                          src={row.beforeImageUrl}
-                          alt={`Foto ${row.sourceDisplayName} saat Buyback diterima`}
-                          label="Foto masuk"
-                          className="size-20 shrink-0 sm:size-24"
-                        />
-                        <p className="mt-3 line-clamp-2 text-sm font-semibold leading-5 text-neutral-900">
+                        {row.beforeImageUrl ? (
+                          <ProcessingProductImage
+                            src={row.beforeImageUrl}
+                            alt={`Foto ${row.sourceDisplayName} saat Buyback diterima`}
+                            label="Foto masuk"
+                            className="mb-3 size-20 shrink-0 sm:size-24"
+                          />
+                        ) : null}
+                        <p className="line-clamp-2 text-sm font-semibold leading-5 text-neutral-900">
                           {row.sourceDisplayName}
                         </p>
                         <p className="mt-1 line-clamp-2 text-xs leading-5 text-[var(--muted)]">

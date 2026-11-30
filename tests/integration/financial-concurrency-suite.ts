@@ -9,8 +9,12 @@ import { lockCustomerDepositBalance } from "@/features/customers/deposit-balance
 import { getPublicCustomerHistoryData } from "@/features/customers/public-history";
 import { getReceiptCertificateData } from "@/features/sales/documents/receipt-certificate";
 import { getBuybackReceiptData } from "@/features/buybacks/documents/buyback-receipt";
+import { getBuybackProcessingData } from "@/features/buybacks/processing-queries";
+import { completeBuybackProcessingTransaction } from "@/features/buybacks/processing-service";
+import { getBuybackHistoryData } from "@/features/buybacks/queries";
 import { completeBuybackTransaction } from "@/features/buybacks/service";
 import type { NormalizedBuybackPayload } from "@/features/buybacks/contracts";
+import { getProductItemDetail } from "@/features/inventory/product-item-queries";
 import { createPublicHistoryVerificationUrl } from "@/features/sales/verification/receipt-token";
 import {
   claimPosCheckoutAttempt,
@@ -31,7 +35,7 @@ import {
 import { createHardwareJobV2 } from "@/lib/hardware/job-producer-v2";
 import { buildBuybackReceiptDocumentPayloadV2 } from "@/lib/hardware/job-payload-contracts-v2";
 import { getHardwareInstallerSettings, updateHardwareInstallerSettings } from "@/features/hardware/installer-settings";
-import { getPosShellStatus } from "@/features/pos/queries";
+import { getPosCatalogPage, getPosShellStatus } from "@/features/pos/queries";
 import { type AuthContext } from "@/lib/auth/session";
 import { registerHardwareQueueTests } from "./hardware-queue-cases";
 import {
@@ -1053,7 +1057,6 @@ test("buyback completion and replay wait for an explicit manual receipt request"
     auth: { organization: { id: f.organizationId, timezone: "Asia/Jakarta" }, user: { id: f.makerId },
       outlets: [{ id: f.outletId, code: `${f.prefix}-OUT`, name: "Outlet Test", isPrimary: true }] },
     payload, requestMetadata: { ipAddress: "127.0.0.1", userAgent: "financial-test" },
-    itemArtifacts: new Map([["external-item", { buybackItemId: id(), imageKey: "test/buyback-item.jpg" }]]),
   };
   const [first, retry] = await Promise.all([completeBuybackTransaction(input), completeBuybackTransaction(input)]);
   assert.equal(first.buybackId, retry.buybackId);
@@ -1081,6 +1084,135 @@ test("buyback completion and replay wait for an explicit manual receipt request"
   assert.equal(printed.job.id, duplicate.job.id);
   assert.equal(duplicate.duplicate, true);
   assert.equal(await queryCount("hardware_jobs"), 1, "Only the explicit manual request may create a print job.");
+});
+
+test("Buyback intake accepts both sources without photos and publishes result photos on completion", async ({ organizationA: fixture }) => {
+  await pool.query("update registers set is_hardware_hub = true where id = $1", [fixture.registerId]);
+  const internalItemId = fixture.itemIds[0]!;
+  const internalSku = `${fixture.prefix}-SKU-1`;
+  const oldInventoryImage = `organizations/${fixture.organizationId}/items/${internalItemId}/${id()}.webp`;
+  await pool.query(
+    `update product_items set availability = 'sold', location_state = 'customer',
+     current_outlet_id = null, image_key = $2 where id = $1`,
+    [internalItemId, oldInventoryImage],
+  );
+  const sale = await createSale(fixture);
+  await pool.query(
+    `insert into sale_items (sale_id, product_item_id, line_number, list_price_amount, discount_amount, final_price_amount, snapshot)
+     values ($1, $2, 1, $3, 0, $3, '{}')`,
+    [sale.saleId, internalItemId, sale.totalAmount],
+  );
+
+  const auth = authContext(fixture);
+  const requestMetadata = { ipAddress: null, userAgent: null };
+  const itemFields = {
+    categoryId: fixture.categoryId,
+    weightGram: "1.000",
+    purityPercent: "75.000",
+    color: "Kuning",
+  };
+  const externalAmount = 50_000;
+  const totalAmount = sale.totalAmount + externalAmount;
+  const intake = await completeBuybackTransaction({
+    auth,
+    requestMetadata,
+    payload: {
+      idempotencyKey: key("buyback_without_intake_photos"),
+      customerId: fixture.customerId,
+      notes: null,
+      items: [
+        {
+          ...itemFields,
+          clientKey: "internal-item",
+          source: "asihjaya",
+          productItemId: internalItemId,
+          displayName: "Cincin ASIHJAYA",
+          processingType: "cleaning",
+          deductionAmount: 0,
+          finalAmount: sale.totalAmount,
+        },
+        {
+          ...itemFields,
+          clientKey: "external-item",
+          source: "external",
+          productItemId: null,
+          displayName: "Cincin Luar",
+          processingType: "recondition",
+          deductionAmount: 0,
+          finalAmount: externalAmount,
+        },
+      ],
+      payouts: [{ method: "cash", amount: totalAmount, reference: null }],
+      totalAmount,
+    },
+  });
+
+  const scope = { organizationId: fixture.organizationId, outletId: fixture.outletId };
+  const historyScope = { ...scope, detailId: intake.buybackId, dateRange: "all" as const };
+  const pending = await getBuybackProcessingData({ ...scope, status: "pending" });
+  assert.equal(pending.rows.length, 2);
+  assert.ok(pending.rows.every((row) => row.beforeImageKey === null && row.resultImageKey === null));
+  const initialHistory = await getBuybackHistoryData(historyScope);
+  assert.equal(initialHistory.rows[0]?.firstItemDisplayName, "Cincin ASIHJAYA");
+  assert.deepEqual(initialHistory.rows[0]?.imagePreviews, []);
+  assert.deepEqual(initialHistory.detail?.items.map((item) => item.imageUrl), [null, null]);
+  const intakeItem = await getProductItemDetail(scope.organizationId, internalItemId);
+  assert.equal(intakeItem?.availability, "processing");
+  assert.equal(intakeItem?.imageKey, oldInventoryImage);
+  assert.deepEqual((await getPosCatalogPage({ ...scope, searchQuery: internalSku })).items, []);
+  assert.equal(
+    await queryCount("product_items", "where organization_id = $1", [scope.organizationId]),
+    fixture.itemIds.length,
+  );
+
+  const externalRow = pending.rows.find((row) => row.source === "external");
+  assert.ok(externalRow);
+  const oldIntakeImage = `organizations/${scope.organizationId}/items/${externalRow.buybackItemId}/${id()}.webp`;
+  await pool.query(
+    "update buyback_items set snapshot = snapshot || jsonb_build_object('imageKey', $2::text) where id = $1",
+    [externalRow.buybackItemId, oldIntakeImage],
+  );
+  const legacyHistory = await getBuybackHistoryData(historyScope);
+  assert.deepEqual(legacyHistory.rows[0]?.imagePreviews.map((item) => item.imageUrl), [`/media/${oldIntakeImage}`]);
+
+  const resultImages = new Map<string, string>();
+  for (const row of pending.rows) {
+    const resultImageKey = `organizations/${scope.organizationId}/items/${row.buybackItemId}/${id()}.webp`;
+    const result = await completeBuybackProcessingTransaction({
+      auth,
+      requestMetadata,
+      resultImageKey,
+      newProductItemId: id(),
+      payload: {
+        ...itemFields,
+        processingId: row.id,
+        productMasterId: fixture.masterId,
+        displayName: row.sourceDisplayName,
+        exchangePurityPercent: "75.000",
+        pricePerGram: "1000000",
+        deductionPerGram: "0",
+      },
+    });
+    const inventoryItem = await getProductItemDetail(scope.organizationId, result.productItemId);
+    assert.equal(inventoryItem?.availability, "available");
+    assert.equal(inventoryItem?.imageKey, resultImageKey);
+    const catalog = await getPosCatalogPage({ ...scope, searchQuery: result.sku });
+    assert.equal(catalog.items.find((item) => item.id === result.productItemId)?.imageKey, resultImageKey);
+    resultImages.set(row.buybackItemId, `/media/${resultImageKey}`);
+  }
+
+  const finalHistory = await getBuybackHistoryData(historyScope);
+  assert.equal(finalHistory.rows[0]?.pendingProcessingCount, 0);
+  assert.equal(finalHistory.rows[0]?.imagePreviews.length, 2);
+  for (const item of finalHistory.rows[0]?.imagePreviews ?? []) {
+    assert.equal(item.imageUrl, resultImages.get(item.buybackItemId));
+  }
+  const detailOutsidePage = await getBuybackHistoryData({ ...historyScope, search: "does-not-match" });
+  assert.deepEqual(detailOutsidePage.detail?.imagePreviews, finalHistory.rows[0]?.imagePreviews);
+  assert.deepEqual(
+    detailOutsidePage.detail?.items.map((item) => item.imageUrl),
+    finalHistory.rows[0]?.imagePreviews.map((item) => item.imageUrl),
+  );
 });
 
 async function seedReceiptNotificationJob(f: OrganizationFixture, sourceId: string,

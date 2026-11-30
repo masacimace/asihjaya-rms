@@ -91,7 +91,9 @@ assert(
 );
 
 assert(
-  action.includes("validateImageFile") &&
+  action.includes('formData.get("resultImage")') &&
+    action.includes("if (!resultImage)") &&
+    action.includes("validateImageFile") &&
     action.includes("storeImageFile") &&
     action.includes("deleteImageFile") &&
     action.includes('revalidatePath("/pos/buyback/pemrosesan")'),

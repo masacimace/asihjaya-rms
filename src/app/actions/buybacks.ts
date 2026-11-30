@@ -1,7 +1,5 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
-
 import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
@@ -30,7 +28,6 @@ import {
   BuybackValidationError,
   completeBuybackTransaction,
   getExistingBuybackReplayResult,
-  type BuybackItemArtifact,
 } from "@/features/buybacks/service";
 import { getOutletReceiptPrintMode } from "@/features/hardware/receipt-print-settings";
 import { RECEIPT_DOCUMENT_PROFILE_A5_LANDSCAPE_V1 } from "@/features/sales/documents/receipt-document-profiles";
@@ -42,8 +39,6 @@ import { hasPermission, requirePermission } from "@/lib/auth/session";
 import { buildBuybackReceiptDocumentPayloadV2 } from "@/lib/hardware/job-payload-contracts-v2";
 import { createHardwareJobV2 } from "@/lib/hardware/job-producer-v2";
 import { getClientIp } from "@/lib/http/client-ip";
-import { deleteImageFile, storeImageFile } from "@/lib/storage/image-storage";
-import { validateImageFile } from "@/lib/storage/image-validation";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -438,59 +433,13 @@ export async function completeBuybackAction(
     );
   }
 
-  const itemArtifacts = new Map<string, BuybackItemArtifact>();
-  const itemImages = new Map<string, File>();
-  const storedImageKeys: string[] = [];
-
-  for (const item of payload.items) {
-    const imageValue = formData.get(`itemImage:${item.clientKey}`);
-    const image =
-      imageValue instanceof File && imageValue.size > 0 ? imageValue : null;
-
-    if (!image) {
-      return failure("Foto kondisi barang wajib diambil sebelum Buyback selesai.", {
-        [`items.${item.clientKey}.image`]: "Foto kondisi barang wajib diisi.",
-      });
-    }
-
-    const validation = validateImageFile(image);
-    if (!validation.valid) {
-      return failure("Foto kondisi barang tidak valid.", {
-        [`items.${item.clientKey}.image`]: validation.message,
-      });
-    }
-    itemImages.set(item.clientKey, image);
-  }
-
   try {
-    for (const item of payload.items) {
-      const buybackItemId = randomUUID();
-      const image = itemImages.get(item.clientKey);
-      if (!image) {
-        throw new Error("BUYBACK_ITEM_IMAGE_MISSING_AFTER_VALIDATION");
-      }
-
-      const imageKey = await storeImageFile({
-        file: image,
-        organizationId: auth.organization.id,
-        entityType: "items",
-        entityId: buybackItemId,
-      });
-      storedImageKeys.push(imageKey);
-      itemArtifacts.set(item.clientKey, { buybackItemId, imageKey });
-    }
-
     const requestMetadata = await getRequestMetadata();
     const result = await completeBuybackTransaction({
       auth,
       payload,
       requestMetadata,
-      itemArtifacts,
     });
-
-    if (result.replayed) {
-      await Promise.all(storedImageKeys.map((key) => deleteImageFile(key)));
-    }
 
     revalidatePath("/pos");
     revalidatePath("/pos/buyback");
@@ -505,8 +454,6 @@ export async function completeBuybackAction(
       result,
     };
   } catch (error) {
-    await Promise.all(storedImageKeys.map((key) => deleteImageFile(key)));
-
     if (error instanceof BuybackValidationError) {
       return failure(error.message);
     }

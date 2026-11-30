@@ -50,12 +50,17 @@ import {
   type PosHeldCartItem,
   type PosHeldCartSummary,
   type PosHoldCartPayload,
+  type PosCustomerSearchActionResult,
   type PosPriceSource,
   type PosQuickCustomerActionResult,
   type PosQuickCustomerPayload,
   type PosScanLookupResult,
   type PosShiftActionState,
 } from "@/features/pos/contracts";
+import {
+  getPosCustomerPhoneVariants,
+  normalizePosCustomerPhone,
+} from "@/features/pos/customer-state";
 import {
   claimPosCheckoutAttempt,
   getPosCheckoutAttemptByKey,
@@ -101,6 +106,7 @@ import {
 } from "@/features/pos/context";
 import {
   getPosCatalogPage,
+  getPosCustomerOptions,
   lookupPosItemByScanValue,
 } from "@/features/pos/queries";
 import { lockCustomerDepositBalance } from "@/features/customers/deposit-balance-lock";
@@ -550,35 +556,6 @@ async function getRequestMetadata() {
   };
 }
 
-function normalizePosQuickCustomerPhone(value: string) {
-  const digits = value.replace(/[^0-9]/g, "");
-
-  if (!digits) {
-    return null;
-  }
-
-  if (digits.startsWith("62")) {
-    return `0${digits.slice(2)}`;
-  }
-
-  if (digits.startsWith("8")) {
-    return `0${digits}`;
-  }
-
-  return digits;
-}
-
-function getPosCustomerPhoneVariants(phone: string) {
-  const variants = new Set([phone]);
-
-  if (phone.startsWith("0") && phone.length > 1) {
-    variants.add(phone.slice(1));
-    variants.add(`62${phone.slice(1)}`);
-  }
-
-  return Array.from(variants);
-}
-
 export async function createPosQuickCustomerAction(
   payload: PosQuickCustomerPayload,
 ): Promise<PosQuickCustomerActionResult> {
@@ -587,7 +564,7 @@ export async function createPosQuickCustomerAction(
     auth.outlets.find((outlet) => outlet.isPrimary) ?? auth.outlets[0];
   const fullName = normalizeRequiredText(payload.fullName, 180);
   const rawPhone = normalizeRequiredText(payload.phone, 32);
-  const phone = normalizePosQuickCustomerPhone(rawPhone);
+  const phone = normalizePosCustomerPhone(rawPhone);
   const email = normalizeEmail(payload.email);
   const notes = normalizeNullableText(payload.notes, 500);
   const fieldErrors: Partial<
@@ -979,6 +956,35 @@ function buildPosCustomerCreatedReturnTo(returnTo: string, fullName?: string | n
   params.set("q", fullName);
 
   return `${path}?${params.toString()}`;
+}
+
+export async function searchPosCustomersAction(
+  query: string,
+): Promise<PosCustomerSearchActionResult> {
+  const auth = await requirePermission("pos.access");
+  const primaryOutlet =
+    auth.outlets.find((outlet) => outlet.isPrimary) ?? auth.outlets[0];
+
+  if (!primaryOutlet) {
+    return { status: "error", message: "Outlet aktif tidak ditemukan." };
+  }
+
+  if (typeof query !== "string" || !query.trim()) {
+    return { status: "success", customers: [] };
+  }
+
+  try {
+    const customers = await getPosCustomerOptions({
+      organizationId: auth.organization.id,
+      outletId: primaryOutlet.id,
+      searchQuery: query,
+    });
+
+    return { status: "success", customers };
+  } catch (error) {
+    console.error("Failed to search POS customers", error);
+    return { status: "error", message: "Pencarian customer gagal." };
+  }
 }
 
 export async function getPosCatalogPageAction(

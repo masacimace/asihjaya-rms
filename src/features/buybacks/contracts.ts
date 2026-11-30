@@ -136,7 +136,7 @@ export type BuybackHistoryPayoutSummary = {
 export type BuybackHistoryImagePreview = {
   buybackItemId: string;
   displayName: string;
-  imageUrl: string | null;
+  imageUrl: string;
 };
 
 export type BuybackHistoryRow = {
@@ -157,6 +157,7 @@ export type BuybackHistoryRow = {
   itemCount: number;
   processingCount: number;
   pendingProcessingCount: number;
+  firstItemDisplayName: string | null;
   imagePreviews: BuybackHistoryImagePreview[];
   payouts: BuybackHistoryPayoutSummary[];
 };

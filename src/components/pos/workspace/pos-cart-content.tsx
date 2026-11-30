@@ -35,6 +35,9 @@ export type PosCartContentProps = {
   selectedCustomer: PosCustomerOption | null;
   customerQuery: string;
   customerSearchResults: PosCustomerOption[];
+  isCustomerSearchPending: boolean;
+  customerSearchError: string | null;
+  onRetryCustomerSearch: () => void;
   isCustomerSelectorOpen: boolean;
   onCustomerQueryChange: (value: string) => void;
   onCustomerInputFocus: () => void;
@@ -65,6 +68,9 @@ export function PosCartContent({
   selectedCustomer,
   customerQuery,
   customerSearchResults,
+  isCustomerSearchPending,
+  customerSearchError,
+  onRetryCustomerSearch,
   isCustomerSelectorOpen,
   onCustomerQueryChange,
   onCustomerInputFocus,
@@ -82,7 +88,7 @@ export function PosCartContent({
   onOpenHoldDialog,
 }: PosCartContentProps) {
   const hasCartItems = cartItems.length > 0;
-  const hasCustomers = customers.length > 0;
+  const hasCustomers = customers.length > 0 || customerSearchResults.length > 0;
   const hasCustomerSearchQuery = customerQuery.trim().length > 0;
 
   return (
@@ -270,7 +276,23 @@ export function PosCartContent({
 
               {isCustomerSelectorOpen ? (
                 <div className="absolute left-0 right-0 top-full z-20 mt-2 overflow-hidden rounded-2xl border border-[var(--border)] bg-white shadow-xl">
-                  {customerSearchResults.length > 0 ? (
+                  {isCustomerSearchPending ? (
+                    <p role="status" className="p-3 text-sm text-[var(--muted)]">
+                      Mencari customer…
+                    </p>
+                  ) : customerSearchError ? (
+                    <div className="p-3 text-sm text-neutral-700">
+                      <p role="status">{customerSearchError}</p>
+                      <button
+                        type="button"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={onRetryCustomerSearch}
+                        className="mt-2 text-sm font-semibold text-[var(--accent-strong)]"
+                      >
+                        Coba lagi
+                      </button>
+                    </div>
+                  ) : customerSearchResults.length > 0 ? (
                     <div className="max-h-72 overflow-y-auto p-1.5">
                       {customerSearchResults.map((customer) => (
                         <button

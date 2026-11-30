@@ -9,6 +9,7 @@ const read = (relativePath: string) =>
 const schema = read("src/db/schema/index.ts");
 const service = read("src/features/buybacks/service.ts");
 const actions = read("src/app/actions/buybacks.ts");
+const processingAction = read("src/app/actions/buyback-processing.ts");
 const workspace = read("src/components/buybacks/buyback-workspace.tsx");
 const historyPanel = read("src/components/buybacks/buyback-history-panel.tsx");
 const hardwareProducer = read("src/lib/hardware/job-producer-v2.ts");
@@ -49,11 +50,11 @@ assert.match(schema, /uniqueIndex\("cash_movements_reference_guard_uq"\)/);
 assert.match(schema, /uniqueIndex\("customer_deposit_ledger_idempotency_uq"\)/);
 assert.match(schema, /uniqueIndex\("inventory_movements_reference_guard_uq"\)/);
 
-// External media written by a racing/replayed request is compensating-cleaned.
-assert.match(actions, /if \(result\.replayed\) \{[\s\S]*deleteImageFile/);
+// Result photos uploaded by a failed or replayed request are cleaned up.
+assert.match(processingAction, /if \(result\.replayed && resultImageKey\) \{[\s\S]*deleteImageFile\(resultImageKey\)/);
 assert.match(
-  actions,
-  /catch \(error\) \{[\s\S]*storedImageKeys\.map\(\(key\) => deleteImageFile\(key\)\)/,
+  processingAction,
+  /catch \(error\) \{\s*if \(resultImageKey\) \{\s*await deleteImageFile\(resultImageKey\)/,
 );
 
 // Completion and idempotent replay never enqueue a receipt. Printing requires

@@ -10,6 +10,7 @@ import {
   holdPosCartAction,
   lookupPosScanValueAction,
   refreshPosCartPricingAction,
+  searchPosCustomersAction,
 } from "@/app/actions/pos";
 import type { PosPanelMode } from "@/components/pos/workspace/pos-mobile-side-panel";
 import {
@@ -103,6 +104,9 @@ export function PosWorkspace({
     customerQuery,
     customerOptions,
     customerSearchResults,
+    isCustomerSearchPending,
+    customerSearchError,
+    retryCustomerSearch,
     isCustomerSelectorOpen,
     isQuickCustomerDialogOpen,
     quickCustomerForm,
@@ -122,6 +126,7 @@ export function PosWorkspace({
   } = usePosCustomer({
     customers,
     createQuickCustomer: createPosQuickCustomerAction,
+    searchCustomers: searchPosCustomersAction,
   });
   const {
     searchQuery,
@@ -796,6 +801,9 @@ export function PosWorkspace({
         selectedCustomer,
         customerQuery,
         customerSearchResults,
+        isCustomerSearchPending,
+        customerSearchError,
+        onRetryCustomerSearch: retryCustomerSearch,
         isCustomerSelectorOpen,
         onCustomerQueryChange: handleCustomerQueryChange,
         onCustomerInputFocus: openCustomerSelector,

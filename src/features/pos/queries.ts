@@ -7,6 +7,7 @@ import {
   gt,
   gte,
   ilike,
+  like,
   lt,
   inArray,
   or,
@@ -51,11 +52,16 @@ import {
 } from "@/features/pos/context";
 import { buildReceiptPrintNotifications, getReceiptPrintSummary } from "@/features/pos/receipt-print-notifications";
 import {
+  getPosCustomerPhoneVariants,
+  normalizePosCustomerPhone,
+} from "@/features/pos/customer-state";
+import {
   getActiveGoldPriceRateMap,
   normalizePurityKey,
 } from "@/features/pricing/metal-price-rates";
 import {
   POS_CATALOG_PAGE_SIZE,
+  POS_CUSTOMER_SEARCH_LIMIT,
   type PosAvailableItem,
   type PosBasePriceSource,
   type PosCatalogCursor,
@@ -268,6 +274,120 @@ function getScannedItemUnavailableMessage({
   return `${row.sku} belum memenuhi syarat untuk masuk transaksi POS.`;
 }
 
+export async function getPosCustomerOptions({
+  organizationId,
+  outletId,
+  searchQuery = "",
+}: {
+  organizationId: string;
+  outletId: string;
+  searchQuery?: string;
+}): Promise<PosCustomerOption[]> {
+  const query = searchQuery.trim().slice(0, 500);
+  const filters = [
+    eq(customers.organizationId, organizationId),
+    eq(customers.isActive, true),
+  ];
+  const searchOrder: SQL[] = [];
+
+  if (query) {
+    const searchPattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
+    const searchText = sql`concat_ws(' ', nullif(${customers.customerCode}, ''), ${customers.fullName}, nullif(${customers.phone}, ''), nullif(${customers.email}, ''))`;
+    const matches = [ilike(searchText, searchPattern)];
+    const exactMatches = [
+      sql`lower(${customers.customerCode}) = lower(${query})`,
+      sql`lower(${customers.fullName}) = lower(${query})`,
+      sql`lower(${customers.email}) = lower(${query})`,
+    ];
+
+    const phoneQuery = query.match(
+      /^([+()0-9][0-9+().\s-]*)$|^(.+?)\s+([+()0-9][0-9+().\s-]*)$/,
+    );
+    const name = phoneQuery?.[2];
+    const phone = phoneQuery?.[1] ?? phoneQuery?.[3] ?? "";
+    const digits = phone.replace(/[^0-9]/g, "");
+    const normalizedPhone = normalizePosCustomerPhone(phone);
+
+    if (normalizedPhone && digits.length >= (name ? 8 : 3)) {
+      const storedDigits = sql<string>`regexp_replace(${customers.phone}, '[^0-9]', '', 'g')`;
+      const variants = getPosCustomerPhoneVariants(normalizedPhone).filter(
+        (variant) => variant.length >= 3,
+      );
+      const nameMatch = name
+        ? ilike(customers.fullName, `%${name.replace(/[\\%_]/g, "\\$&")}%`)
+        : sql`true`;
+
+      const phoneMatch = or(
+        like(storedDigits, `%${digits}%`),
+        ...variants.map((variant) => like(storedDigits, `${variant}%`)),
+      );
+      matches.push(sql`${nameMatch} and ${phoneMatch}`);
+      exactMatches.push(sql`${nameMatch} and ${inArray(storedDigits, variants)}`);
+    }
+
+    filters.push(sql`(${or(...matches)})`);
+    searchOrder.push(sql`case when ${or(...exactMatches)} then 0 else 1 end`);
+  }
+
+  const rows = await db
+    .select({
+      id: customers.id,
+      customerCode: customers.customerCode,
+      fullName: customers.fullName,
+      phone: customers.phone,
+      email: customers.email,
+    })
+    .from(customers)
+    .where(and(...filters))
+    .orderBy(
+      ...searchOrder,
+      asc(customers.fullName),
+      desc(customers.createdAt),
+      asc(customers.id),
+    )
+    .limit(POS_CUSTOMER_SEARCH_LIMIT);
+
+  if (rows.length === 0) {
+    return [];
+  }
+
+  const latestDeposits = await db
+    .selectDistinctOn([customerDepositLedger.customerId], {
+      customerId: customerDepositLedger.customerId,
+      balanceAfter: customerDepositLedger.balanceAfter,
+      occurredAt: customerDepositLedger.occurredAt,
+    })
+    .from(customerDepositLedger)
+    .where(
+      and(
+        eq(customerDepositLedger.organizationId, organizationId),
+        eq(customerDepositLedger.outletId, outletId),
+        inArray(customerDepositLedger.customerId, rows.map((customer) => customer.id)),
+      ),
+    )
+    .orderBy(
+      asc(customerDepositLedger.customerId),
+      desc(customerDepositLedger.occurredAt),
+      desc(customerDepositLedger.createdAt),
+    );
+
+  const depositByCustomerId = new Map(
+    latestDeposits.map((entry) => [entry.customerId, entry]),
+  );
+
+  return rows.map((customer) => {
+    const latestDeposit = depositByCustomerId.get(customer.id);
+    const balanceAmount = latestDeposit?.balanceAfter ?? "0";
+
+    return {
+      ...customer,
+      customerDepositBalanceAmount: balanceAmount,
+      customerDepositBalance: parseAmount(balanceAmount),
+      customerDepositLastLedgerEntryAt: latestDeposit?.occurredAt ?? null,
+    };
+  });
+}
+
 export async function getPosInitialData({
   organizationId,
   outletId,
@@ -327,7 +447,7 @@ export async function getPosInitialData({
     };
   }
 
-  const [registerRows, categoryRows, itemRows, customerRows, activeRateMap] =
+  const [registerRows, categoryRows, itemRows, customerOptions, activeRateMap] =
     await Promise.all([
       db
         .select({
@@ -440,59 +560,9 @@ export async function getPosInitialData({
         .orderBy(desc(productItems.updatedAt), asc(productItems.sku))
         .limit(POS_CATALOG_PAGE_SIZE + 1),
 
-      db
-        .select({
-          id: customers.id,
-          customerCode: customers.customerCode,
-          fullName: customers.fullName,
-          phone: customers.phone,
-          email: customers.email,
-        })
-        .from(customers)
-        .where(
-          and(
-            eq(customers.organizationId, organizationId),
-            eq(customers.isActive, true),
-          ),
-        )
-        .orderBy(asc(customers.fullName), desc(customers.createdAt))
-        .limit(80),
+      getPosCustomerOptions({ organizationId, outletId: outlet.id }),
       getActiveGoldPriceRateMap(organizationId),
     ]);
-
-  const customerIds = customerRows.map((customer) => customer.id);
-  const customerDepositRows =
-    customerIds.length > 0
-      ? await db
-          .select({
-            customerId: customerDepositLedger.customerId,
-            balanceAfter: customerDepositLedger.balanceAfter,
-            occurredAt: customerDepositLedger.occurredAt,
-            createdAt: customerDepositLedger.createdAt,
-          })
-          .from(customerDepositLedger)
-          .where(
-            and(
-              eq(customerDepositLedger.organizationId, organizationId),
-              eq(customerDepositLedger.outletId, outlet.id),
-              inArray(customerDepositLedger.customerId, customerIds),
-            ),
-          )
-          .orderBy(
-            desc(customerDepositLedger.occurredAt),
-            desc(customerDepositLedger.createdAt),
-          )
-      : [];
-  const latestDepositByCustomerId = new Map<
-    string,
-    (typeof customerDepositRows)[number]
-  >();
-
-  for (const depositRow of customerDepositRows) {
-    if (!latestDepositByCustomerId.has(depositRow.customerId)) {
-      latestDepositByCustomerId.set(depositRow.customerId, depositRow);
-    }
-  }
 
   const register = registerRows[0] ?? null;
   const currentBusinessDate = getBusinessDateKey(new Date(), timezone);
@@ -653,17 +723,7 @@ export async function getPosInitialData({
             }
           : null,
     },
-    customers: customerRows.map((customer): PosCustomerOption => {
-      const latestDeposit = latestDepositByCustomerId.get(customer.id) ?? null;
-      const balanceAmount = latestDeposit?.balanceAfter ?? "0";
-
-      return {
-        ...customer,
-        customerDepositBalanceAmount: balanceAmount,
-        customerDepositBalance: parseAmount(balanceAmount),
-        customerDepositLastLedgerEntryAt: latestDeposit?.occurredAt ?? null,
-      };
-    }),
+    customers: customerOptions,
     paymentProfiles,
   } satisfies PosInitialData;
 }

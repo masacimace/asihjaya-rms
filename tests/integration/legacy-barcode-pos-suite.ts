@@ -5,7 +5,8 @@ import { sql } from "drizzle-orm";
 
 import { db, pool } from "@/db";
 import { claimProductItemsForSale } from "@/features/pos/inventory-sale-claim";
-import { getPosCatalogPage, getPosInitialData, lookupPosItemByScanValue } from "@/features/pos/queries";
+import { POS_CUSTOMER_SEARCH_LIMIT } from "@/features/pos/contracts";
+import { getPosCatalogPage, getPosCustomerOptions, getPosInitialData, lookupPosItemByScanValue } from "@/features/pos/queries";
 import { filterPosCatalogItems } from "@/features/pos/catalog-state";
 import { getProductItemList } from "@/features/inventory/product-item-queries";
 import { parseProductItemListFilters } from "@/features/inventory/product-item-contracts";
@@ -583,6 +584,60 @@ test("multiple matching barcode aliases do not duplicate catalog rows or paginat
   assert.deepEqual(page.items.map(row=>row.id),[item.id]);assert.equal(page.hasMore,false);
   const literal = await getPosCatalogPage({organizationId:fixture.organizationId,outletId:fixture.outletId,searchQuery:"%"});
   assert.equal(literal.items.length,0);
+});
+
+test("POS customer search finds customers outside the initial list and returns the outlet balance", async () => {
+  const fixture = await createBaseFixture();
+  const other = await createBaseFixture();
+  const customerId = id();
+  const fullName = "Zahra Contoh";
+  const phone = "+62 (812) 3456-7890";
+  const email = "zahra@example.test";
+
+  await pool.query(
+    `insert into customers (organization_id, full_name)
+     select $1, 'Anggota ' || number from generate_series(1, 81) as number`,
+    [fixture.organizationId],
+  );
+  await pool.query(
+    `insert into customers (id, organization_id, customer_code, full_name, phone, email, is_active)
+     values ($1, $2, 'ZAHRA_01', $3, $4, $5, true),
+            (default, $2, null, $3, $4, $5, false),
+            (default, $6, null, $3, $4, $5, true)`,
+    [customerId, fixture.organizationId, fullName, phone, email, other.organizationId],
+  );
+  await pool.query(
+    `insert into customer_deposit_ledger
+       (organization_id, outlet_id, customer_id, entry_type, direction, amount, balance_after, created_by, occurred_at)
+     values ($1, $2, $4, 'deposit_in', 'credit', 10000, 10000, $5, '2026-01-01T00:00:00Z'),
+            ($1, $2, $4, 'deposit_in', 'credit', 15000, 25000, $5, '2026-01-02T00:00:00Z'),
+            ($1, $3, $4, 'deposit_in', 'credit', 50000, 50000, $5, '2026-01-03T00:00:00Z')`,
+    [fixture.organizationId, fixture.outletId, fixture.otherOutletId, customerId, fixture.actorUserId],
+  );
+
+  const scope = { organizationId: fixture.organizationId, outletId: fixture.outletId };
+  const initial = await getPosInitialData({ ...scope, timezone: "Asia/Jakarta" });
+  assert.equal(initial.customers.length, POS_CUSTOMER_SEARCH_LIMIT);
+  assert.equal(initial.customers.some((customer) => customer.id === customerId), false);
+  assert.equal((await getPosCustomerOptions({ ...scope, searchQuery: "Anggota" })).length, POS_CUSTOMER_SEARCH_LIMIT);
+  assert.deepEqual(await getPosCustomerOptions({ ...scope, searchQuery: "%" }), []);
+
+  for (const searchQuery of [
+    "zahra contoh",
+    "ZAHRA_01",
+    email,
+    "081234567890",
+    "0812 3456 7890",
+    "(0812) 3456-7890",
+    "81234567890",
+    "+6281234567890",
+    "Zahra Contoh 081234567890",
+  ]) {
+    const matches = await getPosCustomerOptions({ ...scope, searchQuery });
+    assert.deepEqual(matches.map((customer) => customer.id), [customerId], searchQuery);
+    assert.equal(matches[0]?.customerDepositBalance, 25000, searchQuery);
+    assert.equal(matches[0]?.customerDepositLastLedgerEntryAt?.toISOString(), "2026-01-02T00:00:00.000Z");
+  }
 });
 
 test("inventory filters find full/partial legacy barcodes and preserve existing identifier searches", async () => {

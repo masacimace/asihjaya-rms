@@ -1,4 +1,5 @@
 export const POS_CATALOG_PAGE_SIZE = 120;
+export const POS_CUSTOMER_SEARCH_LIMIT = 8;
 
 export type PosCategoryOption = {
   id: string;
@@ -154,6 +155,10 @@ export type PosCustomerOption = {
   customerDepositBalance: number;
   customerDepositLastLedgerEntryAt: Date | null;
 };
+
+export type PosCustomerSearchActionResult =
+  | { status: "success"; customers: PosCustomerOption[] }
+  | { status: "error"; message: string };
 
 export type PosQuickCustomerPayload = {
   fullName: string;

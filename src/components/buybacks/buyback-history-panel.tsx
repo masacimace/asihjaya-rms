@@ -38,6 +38,7 @@ import {
   formatGramDisplay,
   formatPercentDisplay,
 } from "@/lib/decimal-presentation";
+import { cn } from "@/lib/utils";
 
 const payoutLabels: Record<BuybackPayoutMethod, string> = {
   cash: "Cash",
@@ -149,8 +150,7 @@ function BuybackImagesPreview({
   row: BuybackHistoryRow;
   variant?: "mobile" | "desktop";
 }) {
-  const previewItems = row.imagePreviews.slice(0, 3);
-  const hiddenCount = Math.max(row.itemCount - previewItems.length, 0);
+  const previewItems = row.imagePreviews;
   const isMobile = variant === "mobile";
   const imageSizeClass = isMobile
     ? previewItems.length <= 1
@@ -161,13 +161,7 @@ function BuybackImagesPreview({
     : "size-16";
 
   if (previewItems.length === 0) {
-    return (
-      <ProductImage
-        src={null}
-        alt="Foto Buyback belum tersedia"
-        className={`${isMobile ? "size-28" : "size-16"} shrink-0 rounded-xl border border-[var(--border)]`}
-      />
-    );
+    return <span className="text-[var(--muted)]">—</span>;
   }
 
   return (
@@ -182,21 +176,10 @@ function BuybackImagesPreview({
         <ProductImage
           key={item.buybackItemId}
           src={item.imageUrl}
-          alt={`Foto saat diterima ${item.displayName}`}
+          alt={`Foto produk ${item.displayName}`}
           className={`${imageSizeClass} shrink-0 rounded-xl border border-[var(--border)]`}
         />
       ))}
-      {hiddenCount > 0 ? (
-        <span
-          className={
-            isMobile
-              ? "inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-neutral-100 text-xs font-semibold text-neutral-600"
-              : "inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-[10px] font-semibold text-neutral-600"
-          }
-        >
-          +{hiddenCount}
-        </span>
-      ) : null}
     </div>
   );
 }
@@ -343,12 +326,14 @@ export function BuybackHistoryPanel({
                   </p>
                 </div>
 
-                <div className="mt-4 rounded-2xl border border-[var(--border)] bg-neutral-50/60 p-3">
-                  <p className="mb-3 text-center text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
-                    Foto Produk
-                  </p>
-                  <BuybackImagesPreview row={row} variant="mobile" />
-                </div>
+                {row.imagePreviews.length > 0 ? (
+                  <div className="mt-4 rounded-2xl border border-[var(--border)] bg-neutral-50/60 p-3">
+                    <p className="mb-3 text-center text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                      Foto Produk
+                    </p>
+                    <BuybackImagesPreview row={row} variant="mobile" />
+                  </div>
+                ) : null}
 
                 <div className="mt-3 rounded-xl bg-neutral-50 p-3">
                   <p className="text-sm font-medium text-neutral-900">
@@ -679,8 +664,7 @@ function BuybackDetailPanel({
         <div className="border-b border-[var(--border)] p-4 sm:p-5">
           <h3 className="font-semibold text-neutral-950">Item Buyback</h3>
           <p className="mt-1 text-xs text-[var(--muted)]">
-            Snapshot di bawah adalah kondisi barang ketika diterima dari
-            customer.
+            Data barang saat diterima dari customer.
           </p>
         </div>
         <div className="divide-y divide-[var(--border)]">
@@ -704,19 +688,26 @@ function BuybackDetailPanel({
             return (
               <div
                 key={item.id}
-                className="grid gap-4 p-4 sm:grid-cols-[128px_minmax(0,1fr)] sm:p-5 lg:grid-cols-[144px_minmax(0,1fr)_auto]"
+                className={cn(
+                  "grid gap-4 p-4 sm:p-5",
+                  item.imageUrl
+                    ? "sm:grid-cols-[128px_minmax(0,1fr)] lg:grid-cols-[144px_minmax(0,1fr)_auto]"
+                    : "lg:grid-cols-[minmax(0,1fr)_auto]",
+                )}
               >
-                <div className="flex flex-col items-center sm:items-start">
-                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
-                    Foto saat diterima
-                  </p>
-                  <ProductImage
-                    src={item.imageUrl}
-                    alt={`Foto saat diterima ${getItemName(item)}`}
-                    className="size-32 rounded-2xl border border-[var(--border)] lg:size-36"
-                    fallbackClassName="text-neutral-300"
-                  />
-                </div>
+                {item.imageUrl ? (
+                  <div className="flex flex-col items-center sm:items-start">
+                    <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                      Foto produk
+                    </p>
+                    <ProductImage
+                      src={item.imageUrl}
+                      alt={`Foto produk ${getItemName(item)}`}
+                      className="size-32 rounded-2xl border border-[var(--border)] lg:size-36"
+                      fallbackClassName="text-neutral-300"
+                    />
+                  </div>
+                ) : null}
 
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -809,7 +800,12 @@ function BuybackDetailPanel({
                   ) : null}
                 </div>
 
-                <div className="text-left sm:col-start-2 lg:col-start-auto lg:text-right">
+                <div
+                  className={cn(
+                    "text-left lg:text-right",
+                    item.imageUrl && "sm:col-start-2 lg:col-start-auto",
+                  )}
+                >
                   <p className="text-xs text-[var(--muted)]">Total Harga</p>
                   <p className="mt-1 text-lg font-semibold text-neutral-950">
                     {formatCurrency(Number(item.finalAmount))}

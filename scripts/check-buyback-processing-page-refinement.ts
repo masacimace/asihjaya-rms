@@ -50,11 +50,12 @@ assert(
 );
 
 assert(
-  workspace.includes("Foto produk") &&
+  workspace.includes("Barang diterima") &&
+    workspace.includes("Foto hasil") &&
     workspace.includes("Customer") &&
     workspace.includes("Ringkasan Pemrosesan") &&
     workspace.includes("Hasil Pemrosesan"),
-  "Compact row-card wajib membawa foto, customer, dan ringkasan hasil processing.",
+  "Kartu pemrosesan wajib menampilkan barang diterima, customer, dan hasil pemrosesan.",
 );
 
 assert(

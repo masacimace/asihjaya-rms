@@ -134,15 +134,12 @@ for (const label of [
     `Form Buyback B2 belum memiliki field/label ${label}.`,
   );
 }
-assert(
-  workspace.includes("itemImage:${clientKey}"),
-  "Form Buyback B2 wajib membawa foto kondisi per item.",
-);
 for (const retiredUi of [
   "QuickProductMasterDialog",
   "Kadar Tukaran",
   "Harga Buyback / Gram",
   "Potongan / Gram",
+  "itemImage:${clientKey}",
 ]) {
   assert(
     !workspace.includes(retiredUi),
@@ -159,9 +156,8 @@ assert(
   "Success UX wajib menjelaskan barang belum saleable.",
 );
 assert(
-  action.includes("itemImage:${item.clientKey}") &&
-    action.includes("Foto kondisi barang wajib"),
-  "Server Action wajib memvalidasi foto kondisi setiap item.",
+  !/itemImage:|Foto kondisi barang wajib/.test(action),
+  "Server Action penerimaan harus menerima Buyback tanpa foto.",
 );
 assert(
   service.includes('availability: "processing"'),

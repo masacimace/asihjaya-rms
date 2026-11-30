@@ -85,24 +85,8 @@ assert.doesNotMatch(
 
 assert.match(action, /requirePermission\("buybacks\.create"\)/);
 assert.match(action, /Total payout harus sama persis dengan Total Buyback/);
-assert.match(action, /const itemImages = new Map<string, File>\(\)/);
-assert.match(action, /formData\.get\(`itemImage:\$\{item\.clientKey\}`\)/);
-assert.match(action, /const validation = validateImageFile\(image\)/);
-const imageValidationIndex = action.indexOf(
-  "const validation = validateImageFile(image);",
-);
-const imageStoreIndex = action.indexOf(
-  "const imageKey = await storeImageFile({",
-);
-assert.ok(
-  imageValidationIndex >= 0 &&
-    imageStoreIndex >= 0 &&
-    imageValidationIndex < imageStoreIndex,
-  "Semua foto item Buyback harus divalidasi sebelum file pertama disimpan.",
-);
+assert.doesNotMatch(action, /itemImage:|validateImageFile|storeImageFile|deleteImageFile/);
 assert.match(action, /eq\(buybacks\.organizationId, auth\.organization\.id\)/);
-assert.match(action, /storeImageFile/);
-assert.match(action, /deleteImageFile/);
 
 assert.match(service, /db\.transaction/);
 assert.match(service, /pg_advisory_xact_lock/);
@@ -168,17 +152,10 @@ assert.match(workspace, /Rate Buyback \$\{purityKey\}% belum diatur/);
 assert.match(workspace, /Nominal final ditentukan manual oleh staff/);
 assert.match(workspace, /Dana Titip/);
 assert.match(workspace, /Selesaikan Buyback/);
-assert.match(workspace, /imageSelected: boolean/);
-assert.match(workspace, /name={`itemImage:\$\{clientKey\}`}/);
-assert.match(
-  workspace,
-  /<BuybackImageInput[\s\S]{0,800}showCamera/,
-  "Produk internal dan external Buyback wajib menampilkan action Ambil Foto.",
-);
 assert.doesNotMatch(
   workspace,
-  /showCamera=\{item\.source === "external"\}/,
-  "Camera Buyback tidak boleh dibatasi hanya untuk produk external.",
+  /BuybackImageInput|itemImage:|imageSelected|CameraCaptureModal/,
+  "Penerimaan Buyback harus bisa dilanjutkan tanpa foto.",
 );
 assert.match(
   workspace,

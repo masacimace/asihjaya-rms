@@ -52,10 +52,11 @@ function readSnapshotText(
 
 function getBuybackSnapshotImageUrl(
   snapshot: Record<string, unknown> | null | undefined,
+  resultSnapshot: Record<string, unknown> | null | undefined,
 ) {
   return getImageUrl(
-    readSnapshotText(snapshot, "imageKey") ??
-      readSnapshotText(snapshot, "previousImageKey"),
+    readSnapshotText(resultSnapshot, "imageKey") ??
+      readSnapshotText(snapshot, "imageKey"),
   );
 }
 
@@ -69,6 +70,25 @@ function getBuybackSnapshotDisplayName(
     readSnapshotText(snapshot, "originalProductMasterName") ??
     "Produk Buyback"
   );
+}
+
+function getBuybackHistoryImagePreview(item: {
+  id: string;
+  snapshot: Record<string, unknown>;
+  resultSnapshot: Record<string, unknown> | null;
+}): BuybackHistoryImagePreview | null {
+  const imageUrl = getBuybackSnapshotImageUrl(
+    item.snapshot,
+    item.resultSnapshot,
+  );
+
+  return imageUrl
+    ? {
+        buybackItemId: item.id,
+        displayName: getBuybackSnapshotDisplayName(item.snapshot),
+        imageUrl,
+      }
+    : null;
 }
 
 export async function getBuybackInitialData({
@@ -434,7 +454,7 @@ export async function getBuybackHistoryData({
     .offset(safeOffset);
 
   const ids = rows.map((row) => row.id);
-  const [itemCounts, payoutRows, imagePreviewRows] =
+  const [itemCounts, payoutRows, itemPreviewRows] =
     ids.length > 0
       ? await Promise.all([
           db
@@ -467,8 +487,13 @@ export async function getBuybackHistoryData({
               buybackId: buybackItems.buybackId,
               lineNumber: buybackItems.lineNumber,
               snapshot: buybackItems.snapshot,
+              resultSnapshot: buybackItemProcessings.resultSnapshot,
             })
             .from(buybackItems)
+            .leftJoin(
+              buybackItemProcessings,
+              eq(buybackItemProcessings.buybackItemId, buybackItems.id),
+            )
             .where(inArray(buybackItems.buybackId, ids))
             .orderBy(asc(buybackItems.lineNumber)),
         ])
@@ -499,14 +524,19 @@ export async function getBuybackHistoryData({
     string,
     BuybackHistoryImagePreview[]
   >();
-  for (const item of imagePreviewRows) {
+  const firstItemNameByBuyback = new Map<string, string>();
+  for (const item of itemPreviewRows) {
+    if (!firstItemNameByBuyback.has(item.buybackId)) {
+      firstItemNameByBuyback.set(
+        item.buybackId,
+        getBuybackSnapshotDisplayName(item.snapshot),
+      );
+    }
     const current = imagePreviewsByBuyback.get(item.buybackId) ?? [];
     if (current.length >= 3) continue;
-    current.push({
-      buybackItemId: item.id,
-      displayName: getBuybackSnapshotDisplayName(item.snapshot),
-      imageUrl: getBuybackSnapshotImageUrl(item.snapshot),
-    });
+    const preview = getBuybackHistoryImagePreview(item);
+    if (!preview) continue;
+    current.push(preview);
     imagePreviewsByBuyback.set(item.buybackId, current);
   }
 
@@ -516,6 +546,7 @@ export async function getBuybackHistoryData({
     processingCount: countByBuyback.get(row.id)?.processingCount ?? 0,
     pendingProcessingCount:
       countByBuyback.get(row.id)?.pendingProcessingCount ?? 0,
+    firstItemDisplayName: firstItemNameByBuyback.get(row.id) ?? null,
     imagePreviews: imagePreviewsByBuyback.get(row.id) ?? [],
     payouts: payoutsByBuyback.get(row.id) ?? [],
   }));
@@ -560,7 +591,7 @@ export async function getBuybackHistoryData({
       return { rows: historyRows, detail: null, totalCount };
     }
 
-    const [olderCount, olderPayouts, olderImagePreviewRows] = await Promise.all([
+    const [olderCount, olderPayouts, olderItemRows] = await Promise.all([
       db
         .select({
           itemCount: sql<number>`count(${buybackItems.id})::int`,
@@ -586,11 +617,15 @@ export async function getBuybackHistoryData({
         .select({
           id: buybackItems.id,
           snapshot: buybackItems.snapshot,
+          resultSnapshot: buybackItemProcessings.resultSnapshot,
         })
         .from(buybackItems)
+        .leftJoin(
+          buybackItemProcessings,
+          eq(buybackItemProcessings.buybackItemId, buybackItems.id),
+        )
         .where(eq(buybackItems.buybackId, detailId))
-        .orderBy(asc(buybackItems.lineNumber))
-        .limit(3),
+        .orderBy(asc(buybackItems.lineNumber)),
     ]);
 
     detailBase = {
@@ -600,11 +635,13 @@ export async function getBuybackHistoryData({
       pendingProcessingCount: Number(
         olderCount[0]?.pendingProcessingCount ?? 0,
       ),
-      imagePreviews: olderImagePreviewRows.map((item) => ({
-        buybackItemId: item.id,
-        displayName: getBuybackSnapshotDisplayName(item.snapshot),
-        imageUrl: getBuybackSnapshotImageUrl(item.snapshot),
-      })),
+      firstItemDisplayName: olderItemRows[0]
+        ? getBuybackSnapshotDisplayName(olderItemRows[0].snapshot)
+        : null,
+      imagePreviews: olderItemRows
+        .map(getBuybackHistoryImagePreview)
+        .filter((preview) => preview !== null)
+        .slice(0, 3),
       payouts: olderPayouts,
     };
   }
@@ -641,6 +678,7 @@ export async function getBuybackHistoryData({
         deductionAmount: buybackItems.deductionAmount,
         finalAmount: buybackItems.finalAmount,
         snapshot: buybackItems.snapshot,
+        resultSnapshot: buybackItemProcessings.resultSnapshot,
         processingType: buybackItemProcessings.processingType,
         processingStatus: buybackItemProcessings.status,
         currentSku: productItems.sku,
@@ -694,9 +732,9 @@ export async function getBuybackHistoryData({
       registerCode: register.code,
       registerName: register.name,
       notes: register.notes,
-      items: detailItems.map((item) => ({
+      items: detailItems.map(({ resultSnapshot, ...item }) => ({
         ...item,
-        imageUrl: getBuybackSnapshotImageUrl(item.snapshot),
+        imageUrl: getBuybackSnapshotImageUrl(item.snapshot, resultSnapshot),
       })),
       receiptJob: receiptJobs[0] ?? null,
     },

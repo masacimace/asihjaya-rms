@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
@@ -42,11 +44,6 @@ export type BuybackServiceAuth = {
 export type BuybackRequestMetadata = {
   ipAddress: string | null;
   userAgent: string | null;
-};
-
-export type BuybackItemArtifact = {
-  buybackItemId: string;
-  imageKey: string;
 };
 
 export type CompleteBuybackResult = {
@@ -239,12 +236,10 @@ export async function completeBuybackTransaction({
   auth,
   payload,
   requestMetadata,
-  itemArtifacts,
 }: {
   auth: BuybackServiceAuth;
   payload: NormalizedBuybackPayload;
   requestMetadata: BuybackRequestMetadata;
-  itemArtifacts: Map<string, BuybackItemArtifact>;
 }): Promise<CompleteBuybackResult> {
   const primaryOutlet = getPrimaryOutlet(auth);
   if (!primaryOutlet) {
@@ -523,14 +518,6 @@ export async function completeBuybackTransaction({
     }
     const categoryById = new Map(categoryRows.map((row) => [row.id, row]));
 
-    for (const item of payload.items) {
-      if (!itemArtifacts.has(item.clientKey)) {
-        throw new BuybackValidationError(
-          "Foto kondisi salah satu item Buyback belum tersimpan. Tambahkan ulang foto item.",
-        );
-      }
-    }
-
     // Recommendation yang tampil di browser bukan source of truth. Untuk item
     // external, server membaca ulang Rate Buyback aktif pada timestamp transaksi
     // dan membuat snapshot recommendation secara independen dari payload client.
@@ -640,9 +627,9 @@ export async function completeBuybackTransaction({
 
     for (const [index, item] of payload.items.entries()) {
       const lineNumber = index + 1;
-      const artifact = itemArtifacts.get(item.clientKey);
+      const buybackItemId = randomUUID();
       const category = categoryById.get(item.categoryId);
-      if (!artifact || !category) {
+      if (!category) {
         throw new BuybackValidationError(
           "Data item Buyback tidak lengkap. Tambahkan ulang item.",
         );
@@ -762,7 +749,6 @@ export async function completeBuybackTransaction({
             (latestSale.completedAt ?? latestSale.createdAt).toISOString(),
           previousCostAmount: existing.costAmount,
           previousImageKey: existing.imageKey,
-          imageKey: artifact.imageKey,
           processingType: item.processingType,
         };
 
@@ -822,13 +808,12 @@ export async function completeBuybackTransaction({
               : String(recommendedBuybackAmount),
           buybackRecommendationSource: "server_active_buyback_rate",
           buybackRecommendationCalculatedAt: now.toISOString(),
-          imageKey: artifact.imageKey,
           processingType: item.processingType,
         };
       }
 
       await transaction.insert(buybackItems).values({
-        id: artifact.buybackItemId,
+        id: buybackItemId,
         buybackId: buyback.id,
         productItemId,
         source: item.source,
@@ -846,7 +831,7 @@ export async function completeBuybackTransaction({
       });
 
       await transaction.insert(buybackItemProcessings).values({
-        buybackItemId: artifact.buybackItemId,
+        buybackItemId,
         processingType: item.processingType,
         status: "pending",
         resultProductItemId: null,
@@ -858,7 +843,7 @@ export async function completeBuybackTransaction({
       });
 
       processingAuditRows.push({
-        buybackItemId: artifact.buybackItemId,
+        buybackItemId,
         processingType: item.processingType,
         source: item.source,
         productItemId,

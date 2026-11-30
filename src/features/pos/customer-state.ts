@@ -1,6 +1,7 @@
-import type {
-  PosCustomerOption,
-  PosQuickCustomerPayload,
+import {
+  POS_CUSTOMER_SEARCH_LIMIT,
+  type PosCustomerOption,
+  type PosQuickCustomerPayload,
 } from "@/features/pos/contracts";
 
 export type QuickCustomerFormState = {
@@ -28,6 +29,35 @@ export function getCustomerSearchText(customer: PosCustomerOption) {
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
+}
+
+export function normalizePosCustomerPhone(value: string) {
+  const digits = value.replace(/[^0-9]/g, "");
+
+  if (!digits) {
+    return null;
+  }
+
+  if (digits.startsWith("62")) {
+    return `0${digits.slice(2)}`;
+  }
+
+  if (digits.startsWith("8")) {
+    return `0${digits}`;
+  }
+
+  return digits;
+}
+
+export function getPosCustomerPhoneVariants(phone: string) {
+  const variants = new Set([phone]);
+
+  if (phone.startsWith("0") && phone.length > 1) {
+    variants.add(phone.slice(1));
+    variants.add(`62${phone.slice(1)}`);
+  }
+
+  return Array.from(variants);
 }
 
 export function createQuickCustomerFormState(
@@ -95,7 +125,7 @@ export function rememberCustomerOption(
 export function searchCustomerOptions({
   customers,
   query,
-  limit = 8,
+  limit = POS_CUSTOMER_SEARCH_LIMIT,
 }: {
   customers: PosCustomerOption[];
   query: string;

@@ -17,7 +17,8 @@ const reportQueries = read("src/features/reports/queries.ts");
 const stockPage = read("src/app/(admin)/admin/laporan/stok/page.tsx");
 const reportExport = read("src/features/reports/export.ts");
 const workspace = read("src/components/buybacks/buyback-workspace.tsx");
-const buybackActions = read("src/app/actions/buybacks.ts");
+const processingWorkspace = read("src/components/buybacks/buyback-processing-workspace.tsx");
+const processingAction = read("src/app/actions/buyback-processing.ts");
 
 // Core Buyback financial integration stays atomic and references Buyback explicitly.
 assert.match(service, /type: "cash_out"/);
@@ -83,11 +84,11 @@ assert.match(reportQueries, /buybackCashPayouts:/);
 assert.match(reportQueries, /buybackCashFunding \+/);
 assert.match(reportQueries, /buybackCashPayouts -/);
 
-// BB3-A refinement: clearer payout UX and external image upload remains wired to persistence.
+// Payout is recorded at intake. The result photo is uploaded at processing completion.
 assert.match(workspace, /3\. Payout ke Customer/);
 assert.match(workspace, /Simpan ke Dana Titip/);
-assert.match(workspace, /setPreviewUrl\(objectUrl\)/);
-assert.match(workspace, /setFileName\(file\.name\)/);
-assert.match(buybackActions, /storeImageFile\(\{/);
+assert.match(processingWorkspace, /name="resultImage"/);
+assert.match(processingWorkspace, /<ResultImageInput/);
+assert.match(processingAction, /storeImageFile\(\{/);
 
 console.log("BB3-A Buyback cash/deposit/inventory integration contracts: OK");
