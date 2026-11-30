@@ -71,7 +71,7 @@ export function usePosCustomer({
 }: {
   customers: PosCustomerOption[];
   createQuickCustomer: CreateQuickCustomer;
-  searchCustomers?: (query: string) => Promise<PosCustomerSearchActionResult>;
+  searchCustomers: (query: string) => Promise<PosCustomerSearchActionResult>;
 }): UsePosCustomerResult {
   const [selectedCustomer, setSelectedCustomer] =
     useState<PosCustomerOption | null>(null);
@@ -99,7 +99,7 @@ export function usePosCustomer({
     [createdCustomerOptions, customers],
   );
   const normalizedQuery = customerQuery.trim();
-  const isRemoteSearch = Boolean(searchCustomers && isCustomerSelectorOpen && normalizedQuery);
+  const isRemoteSearch = isCustomerSelectorOpen && Boolean(normalizedQuery);
   const activeSearchResult = isRemoteSearch && searchResponse?.query === normalizedQuery
     ? searchResponse.result
     : null;
@@ -112,7 +112,7 @@ export function usePosCustomer({
   }, [activeSearchResult, customerOptions, isRemoteSearch, normalizedQuery]);
 
   useEffect(() => {
-    if (!searchCustomers || !isRemoteSearch) {
+    if (!isRemoteSearch) {
       return;
     }
 

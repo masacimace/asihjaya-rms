@@ -6,7 +6,6 @@ import {
   buybackItems,
   buybackPayouts,
   buybacks,
-  customerDepositLedger,
   customers,
   hardwareJobs,
   itemBarcodes,
@@ -33,12 +32,8 @@ import type {
 } from "@/features/buybacks/contracts";
 import { createBuybackHistoryPeriod } from "@/features/buybacks/history-filters";
 import { getDefaultPosRegisterCondition } from "@/features/pos/context";
+import { getPosCustomerOptions } from "@/features/pos/queries";
 import { getImageUrl } from "@/lib/storage/image-storage";
-
-function parseMoney(value: string | null | undefined) {
-  const amount = Number(value ?? 0);
-  return Number.isSafeInteger(amount) && amount >= 0 ? amount : 0;
-}
 
 function readSnapshotText(
   snapshot: Record<string, unknown> | null | undefined,
@@ -146,67 +141,13 @@ export async function getBuybackInitialData({
       )[0] ?? null
     : null;
 
-  const customerRows = await db
-    .select({
-      id: customers.id,
-      customerCode: customers.customerCode,
-      fullName: customers.fullName,
-      phone: customers.phone,
-      email: customers.email,
-    })
-    .from(customers)
-    .where(
-      and(
-        eq(customers.organizationId, organizationId),
-        eq(customers.isActive, true),
-      ),
-    )
-    .orderBy(asc(customers.fullName), desc(customers.createdAt))
-    .limit(80);
-
-  const customerIds = customerRows.map((row) => row.id);
-  const ledgerRows =
-    outlet && customerIds.length > 0
-      ? await db
-          .select({
-            customerId: customerDepositLedger.customerId,
-            balanceAfter: customerDepositLedger.balanceAfter,
-            occurredAt: customerDepositLedger.occurredAt,
-            createdAt: customerDepositLedger.createdAt,
-          })
-          .from(customerDepositLedger)
-          .where(
-            and(
-              eq(customerDepositLedger.organizationId, organizationId),
-              eq(customerDepositLedger.outletId, outlet.id),
-              inArray(customerDepositLedger.customerId, customerIds),
-            ),
-          )
-          .orderBy(
-            desc(customerDepositLedger.occurredAt),
-            desc(customerDepositLedger.createdAt),
-          )
-      : [];
-
-  const latestLedgerByCustomer = new Map<string, (typeof ledgerRows)[number]>();
-  for (const row of ledgerRows) {
-    if (!latestLedgerByCustomer.has(row.customerId)) {
-      latestLedgerByCustomer.set(row.customerId, row);
-    }
-  }
+  const customerOptions = outlet
+    ? await getPosCustomerOptions({ organizationId, outletId: outlet.id })
+    : [];
 
   return {
     context: { outlet, register, activeShift },
-    customers: customerRows.map((customer) => {
-      const latest = latestLedgerByCustomer.get(customer.id) ?? null;
-      const balance = latest?.balanceAfter ?? "0";
-      return {
-        ...customer,
-        customerDepositBalanceAmount: balance,
-        customerDepositBalance: parseMoney(balance),
-        customerDepositLastLedgerEntryAt: latest?.occurredAt ?? null,
-      };
-    }),
+    customers: customerOptions,
   };
 }
 

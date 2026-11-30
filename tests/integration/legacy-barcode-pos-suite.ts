@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 
 import { db, pool } from "@/db";
+import { getBuybackInitialData } from "@/features/buybacks/queries";
 import { claimProductItemsForSale } from "@/features/pos/inventory-sale-claim";
 import { POS_CUSTOMER_SEARCH_LIMIT } from "@/features/pos/contracts";
 import { getPosCatalogPage, getPosCustomerOptions, getPosInitialData, lookupPosItemByScanValue } from "@/features/pos/queries";
@@ -586,7 +587,7 @@ test("multiple matching barcode aliases do not duplicate catalog rows or paginat
   assert.equal(literal.items.length,0);
 });
 
-test("POS customer search finds customers outside the initial list and returns the outlet balance", async () => {
+test("shared POS and Buyback customer search finds customers outside the initial list and returns the outlet balance", async () => {
   const fixture = await createBaseFixture();
   const other = await createBaseFixture();
   const customerId = id();
@@ -616,9 +617,13 @@ test("POS customer search finds customers outside the initial list and returns t
   );
 
   const scope = { organizationId: fixture.organizationId, outletId: fixture.outletId };
-  const initial = await getPosInitialData({ ...scope, timezone: "Asia/Jakarta" });
-  assert.equal(initial.customers.length, POS_CUSTOMER_SEARCH_LIMIT);
-  assert.equal(initial.customers.some((customer) => customer.id === customerId), false);
+  const [pos, buyback] = await Promise.all([
+    getPosInitialData({ ...scope, timezone: "Asia/Jakarta" }),
+    getBuybackInitialData(scope),
+  ]);
+  assert.equal(pos.customers.length, POS_CUSTOMER_SEARCH_LIMIT);
+  assert.deepEqual(buyback.customers, pos.customers);
+  assert.equal(buyback.customers.some((customer) => customer.id === customerId), false);
   assert.equal((await getPosCustomerOptions({ ...scope, searchQuery: "Anggota" })).length, POS_CUSTOMER_SEARCH_LIMIT);
   assert.deepEqual(await getPosCustomerOptions({ ...scope, searchQuery: "%" }), []);
 

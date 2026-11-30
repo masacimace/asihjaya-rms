@@ -152,6 +152,11 @@ assert.match(workspace, /Rate Buyback \$\{purityKey\}% belum diatur/);
 assert.match(workspace, /Nominal final ditentukan manual oleh staff/);
 assert.match(workspace, /Dana Titip/);
 assert.match(workspace, /Selesaikan Buyback/);
+assert.match(
+  workspace,
+  /usePosCustomer\(\{[^}]*searchCustomers: searchPosCustomersAction/,
+  "Pencarian customer Buyback harus memakai pencarian database POS.",
+);
 assert.doesNotMatch(
   workspace,
   /BuybackImageInput|itemImage:|imageSelected|CameraCaptureModal/,

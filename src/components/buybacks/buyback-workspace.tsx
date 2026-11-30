@@ -32,7 +32,7 @@ import {
   type BuybackBankAccountOption,
 } from "@/app/actions/buyback-bank-payouts";
 import { searchBuybackExistingItemsAction } from "@/app/actions/buybacks";
-import { createPosQuickCustomerAction } from "@/app/actions/pos";
+import { createPosQuickCustomerAction, searchPosCustomersAction } from "@/app/actions/pos";
 import { BuybackExistingItemImage } from "@/components/buybacks/buyback-existing-item-image";
 import {
   QuickPriceRateControl,
@@ -449,6 +449,7 @@ export function BuybackWorkspace({
   const customer = usePosCustomer({
     customers: initialData.customers,
     createQuickCustomer: createPosQuickCustomerAction,
+    searchCustomers: searchPosCustomersAction,
   });
   const clearCustomerState = customer.clearCustomerState;
 
@@ -794,6 +795,7 @@ export function BuybackWorkspace({
               <div className="relative min-w-0 flex-1">
                 <UserRound className="pointer-events-none absolute left-3 top-3.5 size-4 text-neutral-400" />
                 <input
+                  type="search"
                   value={customer.customerQuery}
                   onChange={(event) =>
                     customer.changeCustomerQuery(event.target.value)
@@ -803,12 +805,26 @@ export function BuybackWorkspace({
                   placeholder="Cari nama, kode customer, atau nomor HP..."
                   className={cn(inputClassName, "pl-10")}
                 />
-                {customer.isCustomerSelectorOpen &&
-                customer.customerSearchResults.length > 0 ? (
+                {customer.isCustomerSelectorOpen ? (
                   <div className="absolute z-30 mt-2 max-h-64 w-full overflow-y-auto rounded-2xl border border-[var(--border)] bg-white p-1 shadow-xl">
-                    {customer.customerSearchResults
-                      .slice(0, 10)
-                      .map((option) => (
+                    {customer.isCustomerSearchPending ? (
+                      <p role="status" className="px-3 py-2.5 text-sm text-[var(--muted)]">
+                        Mencari customer…
+                      </p>
+                    ) : customer.customerSearchError ? (
+                      <div className="px-3 py-2.5 text-sm text-neutral-700">
+                        <p role="status">{customer.customerSearchError}</p>
+                        <button
+                          type="button"
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={customer.retryCustomerSearch}
+                          className="mt-2 text-sm font-semibold text-[var(--accent-strong)]"
+                        >
+                          Coba lagi
+                        </button>
+                      </div>
+                    ) : customer.customerSearchResults.length > 0 ? (
+                      customer.customerSearchResults.map((option) => (
                         <button
                           key={option.id}
                           type="button"
@@ -830,13 +846,21 @@ export function BuybackWorkspace({
                             {formatCurrency(option.customerDepositBalance)}
                           </span>
                         </button>
-                      ))}
+                      ))
+                    ) : (
+                      <p role="status" className="px-3 py-2.5 text-sm text-[var(--muted)]">
+                        {customer.customerQuery.trim()
+                          ? "Customer tidak ditemukan"
+                          : "Belum ada customer aktif"}
+                      </p>
+                    )}
                   </div>
                 ) : null}
               </div>
               <button
                 type="button"
                 onClick={customer.openQuickCustomerDialog}
+                aria-label="Tambah customer baru"
                 className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border border-[var(--border)] px-3 text-sm font-semibold text-neutral-700 hover:bg-neutral-50"
               >
                 <Plus className="size-4" />
