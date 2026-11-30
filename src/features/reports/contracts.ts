@@ -118,6 +118,8 @@ export type ReportCashSnapshot = {
   manualCashOut: number;
   buybackCashFunding: number;
   buybackCashPayouts: number;
+  tradeInCashPayouts: number;
+  tradeInCashPayoutReturns: number;
   customerDepositCashWithdrawals: number;
   closingAdjustments: number;
   customerDepositOpeningBalance: number;

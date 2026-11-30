@@ -57,7 +57,7 @@ assert.match(cashQueries, /referenceType} = 'buyback_funding'/);
 assert.match(cashQueries, /referenceType} = 'buyback'/);
 assert.match(
   cashQueries,
-  /not in \('customer_deposit_withdrawal', 'buyback'\)/,
+  /not in \('customer_deposit_withdrawal', 'buyback', \$\{TRADE_IN_PAYOUT_REFERENCE\}\)/,
 );
 assert.match(cashQueries, /buybackNumber: buybacks\.buybackNumber/);
 assert.match(cashPage, /Dana Tambahan Buyback/);

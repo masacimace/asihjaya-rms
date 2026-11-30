@@ -1,7 +1,13 @@
 export type ClosingReportFigures = {
   sales: { amount: string; grams: string; missingWeight: number };
   buyback: { amount: string; grams: string };
-  tradeIn: { amount: string; grams: string; missingWeight: number };
+  tradeIn: {
+    amount: string;
+    grams: string;
+    missingWeight: number;
+    cashPayoutAmount?: string;
+    cashPayoutReturnedAmount?: string;
+  };
   incoming: { amount: string; grams: string };
   atm: { amount: string; banks: { label: string; amount: string }[] };
   soldByWeight: { label: string; grams: string }[];

@@ -280,6 +280,8 @@ export function PosWorkspace({
     paidAmount,
     remainingAmount,
     totalChangeAmount,
+    tradeInRemainingAmount,
+    tradeInCashPayoutAmount,
     canCheckout,
     checkoutDisabledReason,
     canFinalizePayment,
@@ -563,11 +565,8 @@ export function PosWorkspace({
         setPaymentFeedback("Pilih customer terdaftar agar rincian Tukar Tambah tersedia di portal pelanggan.");
         return;
       }
-      const tradeInAlreadyAdded = payments
-        .filter((payment) => payment.method === "trade_in")
-        .reduce((total, payment) => total + payment.amount, 0);
-      if (inputAmount > Math.max(totalAmount - customerDepositUsedAmount - tradeInAlreadyAdded, 0)) {
-        setPaymentFeedback("Nilai Tukar Tambah tidak boleh melebihi total belanja setelah penggunaan saldo.");
+      if (tradeInRemainingAmount <= 0) {
+        setPaymentFeedback("Belanja sudah lunas. Dana Titip baru dapat dibayar dengan Cash, EDC, atau Transfer.");
         return;
       }
     }
@@ -590,7 +589,9 @@ export function PosWorkspace({
       const recognizedAmount =
         selectedMethod === "cash"
           ? Math.min(inputAmount, remainingAmount)
-          : inputAmount;
+          : selectedMethod === "trade_in"
+            ? Math.min(inputAmount, tradeInRemainingAmount)
+            : inputAmount;
       const changeAmount =
         selectedMethod === "cash"
           ? Math.max(inputAmount - remainingAmount, 0)
@@ -615,6 +616,9 @@ export function PosWorkspace({
           verificationConfirmed: false,
           receivedAmount: selectedMethod === "cash" ? inputAmount : null,
           ...(tradeInWeightGram ? { tradeInWeightGram } : {}),
+          ...(selectedMethod === "trade_in" && inputAmount > recognizedAmount
+            ? { tradeInValueAmount: inputAmount }
+            : {}),
           changeAmount,
           provider:
             selectedMethod === "cash" ? null : (selectedProfile?.provider ?? null),
@@ -828,6 +832,8 @@ export function PosWorkspace({
         paidAmount,
         remainingAmount,
         totalChangeAmount,
+        tradeInRemainingAmount,
+        tradeInCashPayoutAmount,
         payments,
         selectedCustomer,
         customerDepositUsedInput,

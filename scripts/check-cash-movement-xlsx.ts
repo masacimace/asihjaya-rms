@@ -104,6 +104,8 @@ const data: AdminCashMovementListData = {
     manualCashOut: 0,
     buybackCashFunding: 0,
     buybackCashPayouts: 500_000,
+    tradeInCashPayouts: 0,
+    tradeInCashPayoutReturns: 0,
     cashRefunds: 0,
     customerDepositCashWithdrawals: 0,
     closingAdjustments: 0,

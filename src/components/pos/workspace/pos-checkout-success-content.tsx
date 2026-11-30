@@ -48,6 +48,12 @@ export function PosCheckoutSuccessContent({
             {formatCurrency(sale.totalAmount)}
           </span>
         </div>
+        {sale.tradeInCashPayoutAmount ? (
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+            <span>Selisih tunai Tukar Tambah tercatat</span>
+            <strong>{formatCurrency(sale.tradeInCashPayoutAmount)}</strong>
+          </div>
+        ) : null}
 
         <div className="mt-4 grid gap-3 text-sm">
           <div className="flex items-start gap-3 rounded-2xl bg-neutral-50 p-3 text-neutral-700">

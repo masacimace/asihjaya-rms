@@ -11,6 +11,7 @@ export type PosPaymentDraft = {
   methodLabel: string;
   amount: number;
   tradeInWeightGram?: string | null;
+  tradeInValueAmount?: number;
   manualPaymentProfileId: string | null;
   manualPaymentProfileName: string | null;
   verificationConfirmed: boolean;
@@ -84,14 +85,14 @@ export const paymentMethodConfigs: PaymentMethodConfig[] = [
     method: "trade_in",
     label: "Tukar Tambah",
     shortLabel: "Tukar Tambah",
-    description: "Nilai barang tukaran sebagai pelunasan. Tambahan pembayaran dapat melalui Cash, EDC, atau Transfer.",
+    description: "Nilai barang tukaran dipakai untuk membayar belanja. Kelebihannya dibayar tunai ke customer.",
     amountLabel: "Nominal Tukar Tambah",
     providerLabel: null,
     providerPlaceholder: null,
     referenceLabel: null,
     referencePlaceholder: null,
     requiresReference: false,
-    allowOverpayment: false,
+    allowOverpayment: true,
   },
 ];
 
@@ -114,6 +115,9 @@ export function isStoredCheckoutPayment(
     paymentMethodConfigs.some((config) => config.method === value.method) &&
     typeof value.methodLabel === "string" &&
     typeof value.amount === "number" &&
+    (value.tradeInValueAmount === undefined ||
+      (value.method === "trade_in" && typeof value.tradeInValueAmount === "number" &&
+        Number.isSafeInteger(value.tradeInValueAmount) && value.tradeInValueAmount >= value.amount)) &&
     (typeof value.receivedAmount === "number" ||
       value.receivedAmount === null) &&
     typeof value.changeAmount === "number" &&
@@ -208,6 +212,14 @@ export function getPaymentDraftValidationMessage({
     }
 
     totalPaidAmount += payment.amount;
+
+    if (payment.tradeInValueAmount !== undefined && (
+      payment.method !== "trade_in" ||
+      !Number.isSafeInteger(payment.tradeInValueAmount) ||
+      payment.tradeInValueAmount < payment.amount
+    )) {
+      return "Nilai barang Tukar Tambah tidak valid.";
+    }
 
     if (payment.method === "cash") {
       if (

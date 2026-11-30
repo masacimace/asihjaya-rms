@@ -20,6 +20,7 @@ import {
   type PosPaymentDraft,
 } from "@/features/pos/payment-draft";
 import { getPosPaymentPanelState } from "@/features/pos/payment-panel-state";
+import { getTradeInCashPayoutAmount } from "@/features/pos/trade-in";
 import { cn } from "@/lib/utils";
 import { formatPosWeightInput } from "@/features/pos/transaction-pricing";
 
@@ -31,6 +32,8 @@ export type PosPaymentPanelProps = {
   paidAmount: number;
   remainingAmount: number;
   totalChangeAmount: number;
+  tradeInRemainingAmount: number;
+  tradeInCashPayoutAmount: number;
   payments: PosPaymentDraft[];
   selectedCustomer: PosCustomerOption | null;
   customerDepositUsedInput: string;
@@ -67,6 +70,8 @@ export function PosPaymentPanel({
   paidAmount,
   remainingAmount,
   totalChangeAmount,
+  tradeInRemainingAmount,
+  tradeInCashPayoutAmount,
   payments,
   selectedCustomer,
   customerDepositUsedInput,
@@ -122,6 +127,8 @@ export function PosPaymentPanel({
     isCheckoutPending,
     isAddingPayment,
   });
+  const tradeInAmountToApply = Math.min(parsedInputAmount, tradeInRemainingAmount);
+  const tradeInPayoutPreview = getTradeInCashPayoutAmount(tradeInAmountToApply, parsedInputAmount);
 
   return (
     <div className="flex min-h-full flex-col bg-white p-4 sm:p-5">
@@ -292,6 +299,12 @@ export function PosPaymentPanel({
             </span>
           </div>
         ) : null}
+        {tradeInCashPayoutAmount > 0 ? (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
+            <span className="text-sm font-semibold">Bayar selisih tunai ke customer</span>
+            <strong>{formatCurrency(tradeInCashPayoutAmount)}</strong>
+          </div>
+        ) : null}
       </div>
 
       {paymentFeedback ? (
@@ -400,6 +413,18 @@ export function PosPaymentPanel({
                 </div>
               ) : null}
 
+              {selectedMethod === "trade_in" && tradeInPayoutPreview > 0 ? (
+                <div className="space-y-1 rounded-2xl bg-amber-50 p-3 text-xs leading-5 text-amber-900">
+                  <div className="flex justify-between gap-3">
+                    <span>Dipakai untuk belanja</span>
+                    <strong>{formatCurrency(tradeInAmountToApply)}</strong>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <span>Selisih dibayar tunai ke customer</span>
+                    <strong>{formatCurrency(tradeInPayoutPreview)}</strong>
+                  </div>
+                </div>
+              ) : null}
               {selectedMethod === "trade_in" ? (
                 <label className="block space-y-1 text-sm font-medium">
                   <span>Berat barang masuk (g)</span>
@@ -541,9 +566,9 @@ export function PosPaymentPanel({
                       {payment.methodLabel}
                     </p>
                     <p className="mt-1 truncate text-xs text-[var(--muted)]">
-                      {payment.manualPaymentProfileName ??
-                        payment.provider ??
-                        payment.methodLabel}
+                      {payment.tradeInValueAmount !== undefined
+                        ? `Nilai barang ${formatCurrency(payment.tradeInValueAmount)}`
+                        : payment.manualPaymentProfileName ?? payment.provider ?? payment.methodLabel}
                     </p>
                   </div>
 

@@ -6,10 +6,10 @@ Tukar Tambah adalah pelunasan penjualan menggunakan nominal barang tukaran. Harg
 
 1. Pilih pelanggan terdaftar dan masukkan barang baru ke CART.
 2. Buka pembayaran, pilih Tukar Tambah, dan masukkan nominal barang tukaran.
-3. Tambahkan selisih melalui Cash, EDC, atau Transfer. Pembayaran penuh melalui Tukar Tambah juga didukung.
-4. Selesaikan transaksi setelah total seluruh pelunasan sesuai tagihan.
+3. Jika nilai barang lebih rendah dari sisa belanja, lunasi sisanya melalui Cash, EDC, atau Transfer. Jika lebih tinggi, POS menampilkan selisih yang dibayar tunai kepada pelanggan.
+4. Selesaikan transaksi setelah tagihan lunas. Kas shift harus cukup untuk membayar selisih tunai.
 
-Tukar Tambah tidak memerlukan preset akun/terminal. Nominal harus positif, tidak melebihi sisa pembayaran maupun nilai belanja setelah penggunaan saldo, dan tidak dapat mendanai deposit Dana Titip baru. Penerimaan serta pemrosesan fisik barang lama tetap manual pada tahap ini; checkout tidak membuat Buyback atau stok masuk otomatis.
+Tukar Tambah tidak memerlukan preset akun atau terminal. Bagian untuk melunasi belanja dibatasi oleh sisa tagihan belanja setelah penggunaan saldo. Dana Titip baru dibayar melalui Cash, EDC, atau Transfer. Penerimaan dan pemrosesan fisik barang lama dilakukan secara manual.
 
 ## Nota dan customer portal
 
@@ -21,11 +21,13 @@ Untuk penjualan Rp5.000.000 dengan Tukar Tambah Rp2.000.000 dan Cash Rp3.000.000
 
 Aturan total Nota berlaku pada full design, full design front only, serta overlay, termasuk jika pelanggan juga menggunakan saldo Dana Titip. Format QR dan akses portal tidak berubah. Portal hanya membuka transaksi pelanggan yang sesuai dengan sesi pelanggan yang sudah diverifikasi; rincian pelunasan tidak memuat catatan internal atau data rekening/terminal.
 
+Jika nilai Tukar Tambah Rp1.495.003 dan sisa belanja Rp1.149.500, pembayaran yang diakui sebesar Rp1.149.500 dan kas keluar sebesar Rp345.503. Nota desain penuh dan riwayat melalui QR menampilkan selisih tunai.
+
 ## Kas, laporan, dan koreksi
 
-Kas shift hanya bertambah dari bagian pembayaran Cash. Nilai Tukar Tambah dilaporkan sebagai metode tersendiri dan termasuk ringkasan non-cash. Laporan pemasukan bank tetap memakai metode EDC/Transfer.
+Pembayaran Cash menambah kas shift. Selisih Tukar Tambah yang dibayar tunai tercatat sebagai pengeluaran kas. Laporan Closing menampilkan nilai penuh barang tukaran pada barang masuk. Laporan pemasukan bank mencatat EDC dan Transfer.
 
-Void/refund mencatat pembalikan per metode asli. Nilai Tukar Tambah dibalik sebagai `trade_in`, sedangkan pengeluaran kas hanya mengikuti bagian Cash. Penyelesaian atau pengembalian fisik barang tukaran tetap dilakukan manual; fitur ini tidak membuat transaksi Buyback atau saldo Dana Titip pengganti.
+Void dan refund mencatat pembalikan per metode asli. Petugas harus menerima kembali selisih tunai dari pelanggan dan mengonfirmasinya sebelum mengoreksi transaksi. Sistem mencatat pengembalian itu sebagai pemasukan kas di shift register yang sedang aktif. Pengembalian fisik barang tukaran dilakukan secara manual.
 
 ## Database dan validasi
 

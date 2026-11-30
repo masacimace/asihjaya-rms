@@ -51,6 +51,11 @@ expectSuccess({ ...tradeInSale, tradeInAmount: 2_000_000, paymentAmounts: [2_000
   { totalAmount: 5_000_000, totalPaidAmount: 5_000_000, externalPaymentDueAmount: 5_000_000 });
 expectSuccess({ ...tradeInSale, tradeInAmount: 5_000_000, paymentAmounts: [5_000_000] },
   { totalAmount: 5_000_000, totalPaidAmount: 5_000_000, externalPaymentDueAmount: 5_000_000 });
+expectSuccess({
+  ...tradeInSale, subtotalAmount: 1_149_500, tradeInAmount: 1_149_500,
+  tradeInCashPayoutAmount: 345_503, paymentAmounts: [1_149_500],
+}, { totalAmount: 1_149_500, totalPaidAmount: 1_149_500, externalPaymentDueAmount: 1_149_500 });
+expectFailure({ ...tradeInSale, tradeInCashPayoutAmount: 100, paymentAmounts: [5_000_000] }, "invalid_amount");
 expectFailure({ ...tradeInSale, customerDepositInAmount: 1_000_000, tradeInAmount: 6_000_000, paymentAmounts: [6_000_000] }, "trade_in_exceeds_total");
 expectFailure({ ...tradeInSale, customerDepositUsedAmount: 1_000_000, tradeInAmount: 5_000_000, paymentAmounts: [5_000_000] }, "trade_in_exceeds_total");
 expectFailure({ ...tradeInSale, tradeInAmount: -1, paymentAmounts: [5_000_000] }, "invalid_amount");

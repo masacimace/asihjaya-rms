@@ -1,4 +1,5 @@
 import { createQrSvgDataUri } from "@/lib/qr-code/svg";
+import { getTradeInCashPayoutAmount } from "@/features/pos/trade-in";
 import localFont from "next/font/local";
 
 import type { ReceiptCertificateData } from "./receipt-certificate";
@@ -1432,6 +1433,12 @@ export function ReceiptCertificateHtmlDocument({
     data.documentKind !== "buyback" && data.payments.some((payment) => payment.method === "trade_in")
       ? data.sale.totalAmount
       : data.customerDeposit.externalPaymentDueAmount;
+  const tradeInPayments = data.payments.filter((payment) => payment.method === "trade_in");
+  const tradeInAppliedAmount = tradeInPayments.reduce((total, payment) => total + toNumber(payment.amount), 0);
+  const tradeInCashPayoutAmount = tradeInPayments.reduce(
+    (total, payment) => total + getTradeInCashPayoutAmount(payment.amount, payment.metadata?.tradeInValueAmount),
+    0,
+  );
   const verificationQrImage = createQrSvgDataUri(data.verification.url);
 
   return (
@@ -1727,6 +1734,18 @@ export function ReceiptCertificateHtmlDocument({
                             )}
                           </strong>
                         </div>
+                        {!isPreprintedOverlay && !isVendorStaticArtwork && tradeInCashPayoutAmount > 0 ? (
+                          <>
+                            <div className="aj-total-detail-row">
+                              <span>Nilai Tukar Tambah</span>
+                              <strong>{formatAmount(tradeInAppliedAmount + tradeInCashPayoutAmount)}</strong>
+                            </div>
+                            <div className="aj-total-detail-row">
+                              <span>Selisih dibayar tunai</span>
+                              <strong>{formatAmount(tradeInCashPayoutAmount)}</strong>
+                            </div>
+                          </>
+                        ) : null}
                       </div>
                       <div className="aj-total-box">
                         <span className="aj-total-label aj-static-artwork">

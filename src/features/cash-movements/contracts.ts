@@ -115,6 +115,8 @@ export type AdminCashMovementListData = {
     manualCashOut: number;
     buybackCashFunding: number;
     buybackCashPayouts: number;
+    tradeInCashPayouts: number;
+    tradeInCashPayoutReturns: number;
     cashRefunds: number;
     customerDepositCashWithdrawals: number;
     closingAdjustments: number;

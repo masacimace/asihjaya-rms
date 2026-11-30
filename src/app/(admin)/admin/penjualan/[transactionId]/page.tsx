@@ -478,6 +478,10 @@ export default async function SaleDetailPage({
   }
 
   const canViewReturnWorkflow = auth.permissionCodes.includes(RETURN_VIEW_PERMISSION);
+  const tradeInCashPayoutAmount = sale.payments.reduce(
+    (total, payment) => total + (payment.tradeInCashPayoutAmount ?? 0),
+    0,
+  );
   const returnCaseSummary = await getSaleReturnCaseSummary({ auth, saleId: sale.id });
   const correctionEligibility = getSaleCorrectionEligibility({
     saleStatus: sale.status,
@@ -814,6 +818,22 @@ export default async function SaleDetailPage({
                             {formatMoney(payment.changeAmount)}
                           </span>
                         </div>
+                      ) : null}
+                      {payment.tradeInCashPayoutAmount ? (
+                        <>
+                          <div className="flex justify-between gap-4">
+                            <span>Nilai barang Tukar Tambah</span>
+                            <span className="font-medium text-neutral-900">
+                              {formatMoney(Number(payment.amount) + payment.tradeInCashPayoutAmount)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between gap-4">
+                            <span>Selisih Tukar Tambah dibayar tunai</span>
+                            <span className="font-medium text-neutral-900">
+                              {formatMoney(payment.tradeInCashPayoutAmount)}
+                            </span>
+                          </div>
+                        </>
                       ) : null}
                       {payment.providerReference ? (
                         <div className="flex justify-between gap-4">
@@ -1196,6 +1216,7 @@ export default async function SaleDetailPage({
               returnTo={currentDetailHref}
               capabilities={sensitiveCapabilities}
               eligibility={correctionEligibility}
+              tradeInCashPayoutAmount={tradeInCashPayoutAmount}
               returnWorkflowHref={`/admin/penjualan/${sale.id}/retur`}
             />
           ) : null}

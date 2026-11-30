@@ -27,6 +27,7 @@ export type ReconcileCheckoutFinancialsInput = {
   customerDepositUsedAmount: number;
   customerDepositInAmount: number;
   tradeInAmount?: number;
+  tradeInCashPayoutAmount?: number;
   paymentAmounts: readonly number[];
 };
 
@@ -46,6 +47,7 @@ export function reconcileCheckoutFinancials({
   customerDepositUsedAmount,
   customerDepositInAmount,
   tradeInAmount = 0,
+  tradeInCashPayoutAmount = 0,
   paymentAmounts,
 }: ReconcileCheckoutFinancialsInput): CheckoutFinancialReconciliation {
   if (
@@ -55,6 +57,9 @@ export function reconcileCheckoutFinancials({
     !isNonNegativeSafeInteger(customerDepositUsedAmount) ||
     !isNonNegativeSafeInteger(customerDepositInAmount) ||
     !isNonNegativeSafeInteger(tradeInAmount) ||
+    !isNonNegativeSafeInteger(tradeInCashPayoutAmount) ||
+    !Number.isSafeInteger(tradeInAmount + tradeInCashPayoutAmount) ||
+    (tradeInCashPayoutAmount > 0 && tradeInAmount === 0) ||
     paymentAmounts.some(
       (amount) => !Number.isSafeInteger(amount) || amount <= 0,
     )

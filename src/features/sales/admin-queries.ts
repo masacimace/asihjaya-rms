@@ -42,6 +42,7 @@ import {
   type AdminSalesPeriod,
 } from "@/features/sales/admin-contracts";
 import { createPublicHistoryVerificationUrl } from "@/features/sales/verification/receipt-token";
+import { getTradeInCashPayoutAmount } from "@/features/pos/trade-in";
 import type { AuthContext } from "@/lib/auth/session";
 import {
   getStartOfBusinessDay,
@@ -1369,6 +1370,9 @@ export async function getAdminSaleDetailData({
       verifiedAt: payment.verifiedAt,
       receivedAmount: getPaymentMetadataNumber(payment.metadata, "receivedAmount"),
       changeAmount: getPaymentMetadataNumber(payment.metadata, "changeAmount"),
+      ...(payment.method === "trade_in" ? {
+        tradeInCashPayoutAmount: getTradeInCashPayoutAmount(payment.amount, payment.metadata?.tradeInValueAmount),
+      } : {}),
       note: getPaymentMetadataString(payment.metadata, "note"),
       verificationDetails: getPaymentMetadataStringRecord(
         payment.metadata,

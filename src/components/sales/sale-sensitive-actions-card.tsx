@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, RotateCcw, ShieldAlert, Undo2 } from "lucide-react";
 
 import { executeSaleCorrectionAction } from "@/features/sales/admin-actions";
+import { formatCurrency } from "@/features/pos/payment-draft";
 import type { AdminSaleStatus } from "@/features/sales/admin-contracts";
 import {
   classifySaleCorrection,
@@ -70,11 +71,13 @@ function CorrectionForm({
   returnTo,
   eligibility,
   capabilities,
+  tradeInCashPayoutAmount,
 }: {
   saleId: string;
   returnTo: string;
   eligibility: SaleCorrectionEligibility;
   capabilities: SaleSensitiveCapabilities;
+  tradeInCashPayoutAmount: number;
 }) {
   const [deliveryAnswer, setDeliveryAnswer] = useState<DeliveryAnswer>(
     eligibility.voidEligibleBySystem ? "not_delivered" : "delivered",
@@ -149,6 +152,12 @@ function CorrectionForm({
             : "Pembayaran direfund langsung. Barang tetap mengikuti workflow penerimaan dan pemeriksaan retur."}
         </p>
       </div>
+      {tradeInCashPayoutAmount > 0 ? (
+        <label className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+          <input type="checkbox" name="tradeInPayoutReturned" required className="mt-0.5 size-4 shrink-0" />
+          <span>Kas sudah menerima kembali selisih tunai Tukar Tambah {formatCurrency(tradeInCashPayoutAmount)} dari customer.</span>
+        </label>
+      ) : null}
 
       <label className="grid gap-2 text-sm font-semibold text-neutral-950">
         Alasan koreksi
@@ -206,6 +215,7 @@ export function SaleSensitiveActionsCard({
   capabilities,
   eligibility,
   returnWorkflowHref,
+  tradeInCashPayoutAmount,
 }: {
   saleId: string;
   saleStatus: AdminSaleStatus;
@@ -213,6 +223,7 @@ export function SaleSensitiveActionsCard({
   capabilities: SaleSensitiveCapabilities;
   eligibility: SaleCorrectionEligibility;
   returnWorkflowHref: string;
+  tradeInCashPayoutAmount: number;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -269,6 +280,7 @@ export function SaleSensitiveActionsCard({
               returnTo={returnTo}
               eligibility={eligibility}
               capabilities={capabilities}
+              tradeInCashPayoutAmount={tradeInCashPayoutAmount}
             />
           )}
         </>

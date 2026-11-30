@@ -865,6 +865,12 @@ function TransactionDetailPanel({
                               Kembalian {formatMoney(payment.changeAmount)}
                             </p>
                           ) : null}
+                          {payment.tradeInCashPayoutAmount ? (
+                            <>
+                              <span>Nilai barang {formatMoney(Number(payment.amount) + payment.tradeInCashPayoutAmount)}</span>
+                              <span>Selisih tunai {formatMoney(payment.tradeInCashPayoutAmount)}</span>
+                            </>
+                          ) : null}
                         </div>
                       </div>
                     </article>

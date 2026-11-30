@@ -30,6 +30,7 @@ import {
   users,
 } from "@/db/schema";
 import type { AuthContext } from "@/lib/auth/session";
+import { TRADE_IN_PAYOUT_REFERENCE, TRADE_IN_PAYOUT_REVERSAL_REFERENCE } from "@/features/pos/trade-in";
 import {
   addBusinessDays,
   getBusinessDateKey,
@@ -245,6 +246,8 @@ function createEmptyData(
       manualCashOut: 0,
       buybackCashFunding: 0,
       buybackCashPayouts: 0,
+      tradeInCashPayouts: 0,
+      tradeInCashPayoutReturns: 0,
       customerDepositCashWithdrawals: 0,
       closingAdjustments: 0,
       customerDepositOpeningBalance: 0,
@@ -452,10 +455,12 @@ export async function getReportSummaryData(
       .select({
         cashSales: sql<number>`coalesce(sum(case when ${cashMovements.type} = 'cash_sale' then ${cashMovements.amount}::numeric else 0 end), 0)`.mapWith(Number),
         cashRefunds: sql<number>`coalesce(sum(case when ${cashMovements.type} = 'cash_refund' then ${cashMovements.amount}::numeric else 0 end), 0)`.mapWith(Number),
-        manualCashIn: sql<number>`coalesce(sum(case when ${cashMovements.type} = 'cash_in' and coalesce(${cashMovements.referenceType}, '') <> 'buyback_funding' then ${cashMovements.amount}::numeric else 0 end), 0)`.mapWith(Number),
-        manualCashOut: sql<number>`coalesce(sum(case when ${cashMovements.type} = 'cash_out' and coalesce(${cashMovements.referenceType}, '') not in ('customer_deposit_withdrawal', 'buyback') then ${cashMovements.amount}::numeric else 0 end), 0)`.mapWith(Number),
+        manualCashIn: sql<number>`coalesce(sum(case when ${cashMovements.type} = 'cash_in' and coalesce(${cashMovements.referenceType}, '') not in ('buyback_funding', ${TRADE_IN_PAYOUT_REVERSAL_REFERENCE}) then ${cashMovements.amount}::numeric else 0 end), 0)`.mapWith(Number),
+        manualCashOut: sql<number>`coalesce(sum(case when ${cashMovements.type} = 'cash_out' and coalesce(${cashMovements.referenceType}, '') not in ('customer_deposit_withdrawal', 'buyback', ${TRADE_IN_PAYOUT_REFERENCE}) then ${cashMovements.amount}::numeric else 0 end), 0)`.mapWith(Number),
         buybackCashFunding: sql<number>`coalesce(sum(case when ${cashMovements.type} = 'cash_in' and ${cashMovements.referenceType} = 'buyback_funding' then ${cashMovements.amount}::numeric else 0 end), 0)`.mapWith(Number),
         buybackCashPayouts: sql<number>`coalesce(sum(case when ${cashMovements.type} = 'cash_out' and ${cashMovements.referenceType} = 'buyback' then ${cashMovements.amount}::numeric else 0 end), 0)`.mapWith(Number),
+        tradeInCashPayouts: sql<number>`coalesce(sum(case when ${cashMovements.type} = 'cash_out' and ${cashMovements.referenceType} = ${TRADE_IN_PAYOUT_REFERENCE} then ${cashMovements.amount}::numeric else 0 end), 0)`.mapWith(Number),
+        tradeInCashPayoutReturns: sql<number>`coalesce(sum(case when ${cashMovements.type} = 'cash_in' and ${cashMovements.referenceType} = ${TRADE_IN_PAYOUT_REVERSAL_REFERENCE} then ${cashMovements.amount}::numeric else 0 end), 0)`.mapWith(Number),
         customerDepositCashWithdrawals: sql<number>`coalesce(sum(case when ${cashMovements.type} = 'cash_out' and ${cashMovements.referenceType} = 'customer_deposit_withdrawal' then ${cashMovements.amount}::numeric else 0 end), 0)`.mapWith(Number),
         closingAdjustments: sql<number>`coalesce(sum(case when ${cashMovements.type} = 'closing_adjustment' then ${cashMovements.amount}::numeric else 0 end), 0)`.mapWith(Number),
       })
@@ -626,6 +631,8 @@ export async function getReportSummaryData(
   const manualCashOut = cash?.manualCashOut ?? 0;
   const buybackCashFunding = cash?.buybackCashFunding ?? 0;
   const buybackCashPayouts = cash?.buybackCashPayouts ?? 0;
+  const tradeInCashPayouts = cash?.tradeInCashPayouts ?? 0;
+  const tradeInCashPayoutReturns = cash?.tradeInCashPayoutReturns ?? 0;
   const customerDepositCashWithdrawals =
     cash?.customerDepositCashWithdrawals ?? 0;
   const closingAdjustments = cash?.closingAdjustments ?? 0;
@@ -652,6 +659,8 @@ export async function getReportSummaryData(
     manualCashOut,
     buybackCashFunding,
     buybackCashPayouts,
+    tradeInCashPayouts,
+    tradeInCashPayoutReturns,
     customerDepositCashWithdrawals,
     closingAdjustments,
     customerDepositOpeningBalance,
@@ -667,10 +676,12 @@ export async function getReportSummaryData(
       cashSales +
       manualCashIn +
       buybackCashFunding +
+      tradeInCashPayoutReturns +
       closingAdjustments -
       cashRefunds -
       manualCashOut -
       buybackCashPayouts -
+      tradeInCashPayouts -
       customerDepositCashWithdrawals,
   };
 

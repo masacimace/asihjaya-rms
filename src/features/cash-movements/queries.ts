@@ -34,8 +34,10 @@ import {
   type CashMovementType,
 } from "@/features/cash-movements/contracts";
 import type { AuthContext } from "@/lib/auth/session";
+import { TRADE_IN_PAYOUT_REFERENCE, TRADE_IN_PAYOUT_REVERSAL_REFERENCE } from "@/features/pos/trade-in";
 import { addBusinessDays, getStartOfBusinessDay } from "@/lib/time/business-time";
 
+const saleCashMovementReferences = ["sale", TRADE_IN_PAYOUT_REFERENCE, TRADE_IN_PAYOUT_REVERSAL_REFERENCE];
 
 function parseAmount(value: string | null | undefined) {
   if (!value) return 0;
@@ -195,6 +197,8 @@ function createEmptyData(
       manualCashOut: 0,
       buybackCashFunding: 0,
       buybackCashPayouts: 0,
+      tradeInCashPayouts: 0,
+      tradeInCashPayoutReturns: 0,
       cashRefunds: 0,
       customerDepositCashWithdrawals: 0,
       closingAdjustments: 0,
@@ -364,7 +368,7 @@ export async function getAdminCashMovementListData(
         sales,
         and(
           eq(cashMovements.referenceId, sales.id),
-          eq(cashMovements.referenceType, "sale"),
+          inArray(cashMovements.referenceType, saleCashMovementReferences),
         ),
       )
       .leftJoin(
@@ -381,10 +385,12 @@ export async function getAdminCashMovementListData(
         totalMovements: count(),
         openingBalance: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'opening_balance' then ${cashMovements.amount}::numeric else 0 end), 0)`,
         cashSales: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_sale' then ${cashMovements.amount}::numeric else 0 end), 0)`,
-        manualCashIn: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_in' and coalesce(${cashMovements.referenceType}, '') <> 'buyback_funding' then ${cashMovements.amount}::numeric else 0 end), 0)`,
-        manualCashOut: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_out' and coalesce(${cashMovements.referenceType}, '') not in ('customer_deposit_withdrawal', 'buyback') then ${cashMovements.amount}::numeric else 0 end), 0)`,
+        manualCashIn: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_in' and coalesce(${cashMovements.referenceType}, '') not in ('buyback_funding', ${TRADE_IN_PAYOUT_REVERSAL_REFERENCE}) then ${cashMovements.amount}::numeric else 0 end), 0)`,
+        manualCashOut: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_out' and coalesce(${cashMovements.referenceType}, '') not in ('customer_deposit_withdrawal', 'buyback', ${TRADE_IN_PAYOUT_REFERENCE}) then ${cashMovements.amount}::numeric else 0 end), 0)`,
         buybackCashFunding: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_in' and ${cashMovements.referenceType} = 'buyback_funding' then ${cashMovements.amount}::numeric else 0 end), 0)`,
         buybackCashPayouts: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_out' and ${cashMovements.referenceType} = 'buyback' then ${cashMovements.amount}::numeric else 0 end), 0)`,
+        tradeInCashPayouts: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_out' and ${cashMovements.referenceType} = ${TRADE_IN_PAYOUT_REFERENCE} then ${cashMovements.amount}::numeric else 0 end), 0)`,
+        tradeInCashPayoutReturns: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_in' and ${cashMovements.referenceType} = ${TRADE_IN_PAYOUT_REVERSAL_REFERENCE} then ${cashMovements.amount}::numeric else 0 end), 0)`,
         cashRefunds: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_refund' then ${cashMovements.amount}::numeric else 0 end), 0)`,
         customerDepositCashWithdrawals: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_out' and ${cashMovements.referenceType} = 'customer_deposit_withdrawal' then ${cashMovements.amount}::numeric else 0 end), 0)`,
         closingAdjustments: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'closing_adjustment' then ${cashMovements.amount}::numeric else 0 end), 0)`,
@@ -398,7 +404,7 @@ export async function getAdminCashMovementListData(
         sales,
         and(
           eq(cashMovements.referenceId, sales.id),
-          eq(cashMovements.referenceType, "sale"),
+          inArray(cashMovements.referenceType, saleCashMovementReferences),
         ),
       )
       .leftJoin(
@@ -450,7 +456,7 @@ export async function getAdminCashMovementListData(
       sales,
       and(
         eq(cashMovements.referenceId, sales.id),
-        eq(cashMovements.referenceType, "sale"),
+        inArray(cashMovements.referenceType, saleCashMovementReferences),
       ),
     )
     .leftJoin(
@@ -472,6 +478,8 @@ export async function getAdminCashMovementListData(
   const manualCashOut = parseAmount(summaryRow?.manualCashOut);
   const buybackCashFunding = parseAmount(summaryRow?.buybackCashFunding);
   const buybackCashPayouts = parseAmount(summaryRow?.buybackCashPayouts);
+  const tradeInCashPayouts = parseAmount(summaryRow?.tradeInCashPayouts);
+  const tradeInCashPayoutReturns = parseAmount(summaryRow?.tradeInCashPayoutReturns);
   const cashRefunds = parseAmount(summaryRow?.cashRefunds);
   const customerDepositCashWithdrawals = parseAmount(
     summaryRow?.customerDepositCashWithdrawals,
@@ -482,9 +490,11 @@ export async function getAdminCashMovementListData(
     cashSales +
     manualCashIn +
     buybackCashFunding +
+    tradeInCashPayoutReturns +
     closingAdjustments -
     manualCashOut -
     buybackCashPayouts -
+    tradeInCashPayouts -
     cashRefunds -
     customerDepositCashWithdrawals;
 
@@ -538,6 +548,8 @@ export async function getAdminCashMovementListData(
       manualCashOut,
       buybackCashFunding,
       buybackCashPayouts,
+      tradeInCashPayouts,
+      tradeInCashPayoutReturns,
       cashRefunds,
       customerDepositCashWithdrawals,
       closingAdjustments,
@@ -601,7 +613,7 @@ export async function getAdminCashMovementExportRows(
       sales,
       and(
         eq(cashMovements.referenceId, sales.id),
-        eq(cashMovements.referenceType, "sale"),
+        inArray(cashMovements.referenceType, saleCashMovementReferences),
       ),
     )
     .leftJoin(

@@ -51,6 +51,7 @@ import {
   getDefaultPosRegisterCondition,
 } from "@/features/pos/context";
 import { buildReceiptPrintNotifications, getReceiptPrintSummary } from "@/features/pos/receipt-print-notifications";
+import { getTradeInCashPayoutAmount } from "@/features/pos/trade-in";
 import {
   getPosCustomerPhoneVariants,
   normalizePosCustomerPhone,
@@ -3449,6 +3450,9 @@ export async function getPosTransactionDetailData({
         "receivedAmount",
       ),
       changeAmount: getPaymentMetadataNumber(payment.metadata, "changeAmount"),
+      ...(payment.method === "trade_in" ? {
+        tradeInCashPayoutAmount: getTradeInCashPayoutAmount(payment.amount, payment.metadata?.tradeInValueAmount),
+      } : {}),
       note: getPaymentMetadataString(payment.metadata, "note"),
     })),
     hardwareJobs: hardwareJobRows.map((job) => ({

@@ -62,7 +62,7 @@ assert.match(reconciliation, /summary\.cashOut \+= amount/);
 assert.match(cashContracts, /buybackCashFunding: number/);
 assert.match(
   cashQueries,
-  /manualCashIn:[^\n]*referenceType\}, ''\) <> 'buyback_funding'/,
+  /manualCashIn:[^\n]*referenceType\}, ''\) not in \('buyback_funding', \$\{TRADE_IN_PAYOUT_REVERSAL_REFERENCE\}\)/,
 );
 assert.match(
   cashQueries,
@@ -82,7 +82,7 @@ assert.match(cashExport, /Dana Tambahan Buyback/);
 assert.match(reportContracts, /buybackCashFunding: number/);
 assert.match(
   reportQueries,
-  /manualCashIn:[^\n]*referenceType\}, ''\) <> 'buyback_funding'/,
+  /manualCashIn:[^\n]*referenceType\}, ''\) not in \('buyback_funding', \$\{TRADE_IN_PAYOUT_REVERSAL_REFERENCE\}\)/,
 );
 assert.match(
   reportQueries,

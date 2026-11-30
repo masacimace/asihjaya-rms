@@ -3,6 +3,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import {
   auditLogs,
+  cashMovements,
   hardwareJobs,
   posCheckoutAttempts,
   sales,
@@ -14,6 +15,7 @@ import {
 } from "@/features/pos/contracts";
 import { isValidPosCheckoutIdempotencyKey } from "@/features/pos/checkout-fingerprint";
 import { POS_CHECKOUT_RECOVERY_RETRY_AFTER_MS } from "@/features/pos/checkout/constants";
+import { TRADE_IN_PAYOUT_REFERENCE } from "@/features/pos/trade-in";
 import { type AuthContext } from "@/lib/auth/session";
 
 export { POS_CHECKOUT_RECOVERY_RETRY_AFTER_MS } from "@/features/pos/checkout/constants";
@@ -78,9 +80,19 @@ async function getPosCheckoutSaleRecord({
     return null;
   }
 
+  const [receiptCertificateJobId, [tradeInPayout]] = await Promise.all([
+    getReceiptCertificateJobId(sale.id),
+    db.select({ amount: cashMovements.amount }).from(cashMovements).where(and(
+      eq(cashMovements.referenceType, TRADE_IN_PAYOUT_REFERENCE),
+      eq(cashMovements.referenceId, sale.id),
+      eq(cashMovements.type, "cash_out"),
+    )).limit(1),
+  ]);
+
   return {
     ...sale,
-    receiptCertificateJobId: await getReceiptCertificateJobId(sale.id),
+    receiptCertificateJobId,
+    ...(tradeInPayout ? { tradeInCashPayoutAmount: Number(tradeInPayout.amount) } : {}),
   };
 }
 
@@ -109,6 +121,7 @@ export async function getPosCheckoutSaleResult({
     invoiceNumber: sale.invoiceNumber,
     totalAmount: sale.totalAmount,
     receiptCertificateJobId: sale.receiptCertificateJobId,
+    ...(sale.tradeInCashPayoutAmount ? { tradeInCashPayoutAmount: sale.tradeInCashPayoutAmount } : {}),
   };
 }
 
@@ -262,6 +275,7 @@ export async function getPosCheckoutRecoveryStatus({
       invoiceNumber: saleRecord.invoiceNumber,
       totalAmount: saleRecord.totalAmount,
       receiptCertificateJobId: saleRecord.receiptCertificateJobId,
+      ...(saleRecord.tradeInCashPayoutAmount ? { tradeInCashPayoutAmount: saleRecord.tradeInCashPayoutAmount } : {}),
     };
 
     return {

@@ -678,6 +678,16 @@ function CashSnapshot({ data }: { data: ReportSummaryData }) {
       value: -data.cashSnapshot.buybackCashPayouts,
       tone: "text-red-700",
     },
+    ...(data.cashSnapshot.tradeInCashPayouts > 0 ? [{
+      label: "Selisih tunai Tukar Tambah",
+      value: -data.cashSnapshot.tradeInCashPayouts,
+      tone: "text-red-700",
+    }] : []),
+    ...(data.cashSnapshot.tradeInCashPayoutReturns > 0 ? [{
+      label: "Pengembalian selisih Tukar Tambah",
+      value: data.cashSnapshot.tradeInCashPayoutReturns,
+      tone: "text-emerald-700",
+    }] : []),
     {
       label: "Tarik tunai Dana Titip",
       value: -data.cashSnapshot.customerDepositCashWithdrawals,

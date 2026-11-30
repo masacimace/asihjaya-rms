@@ -23,6 +23,7 @@ function canonicalizeCheckoutPayload(payload: PosCheckoutPayload) {
       method: payment.method,
       amount: payment.amount,
       ...(payment.tradeInWeightGram ? { tradeInWeightGram: payment.tradeInWeightGram } : {}),
+      ...(payment.tradeInValueAmount != null ? { tradeInValueAmount: payment.tradeInValueAmount } : {}),
       manualPaymentProfileId: normalizeFingerprintText(
         payment.manualPaymentProfileId,
       ),

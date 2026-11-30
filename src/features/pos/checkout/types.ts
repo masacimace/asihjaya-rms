@@ -2,6 +2,7 @@ import type { PosManualPaymentMethod } from "@/features/pos/contracts";
 
 export type NormalizedCheckoutPayment = {
   tradeInWeightGram?: string;
+  tradeInValueAmount?: number;
   method: PosManualPaymentMethod;
   amount: number;
   receivedAmount: number | null;

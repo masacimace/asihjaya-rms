@@ -120,6 +120,7 @@ export async function executeSaleCorrectionAction(formData: FormData) {
   const customerPresenceRaw = readText(formData, "customerPresence");
   const reasonCode = readText(formData, "reasonCode");
   const reasonDetails = readText(formData, "reasonDetails").slice(0, 1000);
+  const tradeInPayoutReturned = readText(formData, "tradeInPayoutReturned") === "on";
 
   if (!UUID_PATTERN.test(saleId)) {
     redirectAdminSaleDetailWithFeedback({ saleId, returnTo: "/admin/penjualan", type: "error", message: "Transaksi tidak valid untuk dikoreksi." });
@@ -182,33 +183,12 @@ export async function executeSaleCorrectionAction(formData: FormData) {
   const reason = reasonDetails ? `${reasonLabel}: ${reasonDetails}` : reasonLabel;
   const requestMetadata = await getAdminRequestMetadata();
 
+  let result;
   try {
-    const result = await executeSaleReversal({
+    result = await executeSaleReversal({
       kind, saleId, organizationId: auth.organization.id, accessibleOutletIds,
       actor: { id: auth.user.id, fullName: auth.user.fullName },
-      executionNote: reason, requestMetadata,
-    });
-
-    revalidatePath("/admin");
-    revalidatePath("/admin/penjualan");
-    revalidatePath(`/admin/penjualan/${saleId}`);
-    revalidatePath("/admin/inventaris");
-    revalidatePath("/admin/operasional/kas");
-    revalidatePath("/admin/operasional/shift");
-    revalidatePath("/pos");
-
-    const shiftMessage = result.cashRefundAmount > 0 && result.refundShiftId
-      ? " Refund cash dicatat pada shift register yang sedang open."
-      : "";
-    const returnWorkflowMessage = kind === "refund" && result.returnCaseId
-      ? ` ${result.pendingReturnItemCount} item menunggu penerimaan fisik dan pemeriksaan retur.`
-      : "";
-
-    redirectAdminSaleDetailWithFeedback({
-      saleId, returnTo, type: "success",
-      message: kind === "void"
-        ? `Transaksi ${result.invoiceNumber} berhasil dibatalkan.${shiftMessage}`
-        : `Refund penuh ${result.invoiceNumber} berhasil diproses.${shiftMessage}${returnWorkflowMessage}`,
+      executionNote: reason, requestMetadata, tradeInPayoutReturned,
     });
   } catch (error) {
     const message = error instanceof SaleReversalTransactionError
@@ -217,6 +197,31 @@ export async function executeSaleCorrectionAction(formData: FormData) {
     console.error("Failed to execute direct sale correction", { saleId, error });
     redirectAdminSaleDetailWithFeedback({ saleId, returnTo, type: "error", message });
   }
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/penjualan");
+  revalidatePath(`/admin/penjualan/${saleId}`);
+  revalidatePath("/admin/inventaris");
+  revalidatePath("/admin/operasional/kas");
+  revalidatePath("/admin/operasional/shift");
+  revalidatePath("/pos");
+
+  const shiftMessage = result.cashRefundAmount > 0 && result.refundShiftId
+    ? " Refund cash dicatat pada shift register yang sedang open."
+    : "";
+  const payoutMessage = result.tradeInPayoutReturnedAmount
+    ? " Selisih tunai Tukar Tambah yang diterima kembali tercatat di kas shift aktif."
+    : "";
+  const returnWorkflowMessage = kind === "refund" && result.returnCaseId
+    ? ` ${result.pendingReturnItemCount} item menunggu penerimaan fisik dan pemeriksaan retur.`
+    : "";
+
+  redirectAdminSaleDetailWithFeedback({
+    saleId, returnTo, type: "success",
+    message: kind === "void"
+      ? `Transaksi ${result.invoiceNumber} berhasil dibatalkan.${shiftMessage}${payoutMessage}`
+      : `Refund penuh ${result.invoiceNumber} berhasil diproses.${shiftMessage}${payoutMessage}${returnWorkflowMessage}`,
+  });
 }
 
 export async function reprintAdminReceiptCertificateAction(

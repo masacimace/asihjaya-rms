@@ -1,4 +1,5 @@
 import { getCashOutCategoryLabel } from "@/features/cash-movements/contracts";
+import { getTradeInCashPayoutAmount } from "@/features/pos/trade-in";
 import type { ClosingReportFigures } from "./contracts";
 
 const ZERO = BigInt(0);
@@ -68,6 +69,7 @@ export function buildClosingReportFigures(input: {
   buybackItems: { weightGram: string }[];
   payments: PaymentLine[];
   cashOut: { category: string | null; categoryLabel?: string | null; amount: string }[];
+  tradeInCash?: { payoutAmount: string; returnedAmount: string };
 }): ClosingReportFigures {
   const groupedWeight = new Map<string, bigint>();
   const banks = new Map<string, bigint>(REPORT_BANKS.map((bank) => [bank, ZERO]));
@@ -108,7 +110,7 @@ export function buildClosingReportFigures(input: {
   for (const payment of input.payments) {
     const amount = BigInt(payment.amount);
     if (payment.method === "trade_in") {
-      tradeInAmount += amount;
+      tradeInAmount += amount + BigInt(getTradeInCashPayoutAmount(payment.amount, payment.metadata.tradeInValueAmount));
       const weight = gramsToMilligrams(payment.metadata.tradeInWeightGram);
       if (weight === null) tradeInMissingWeight++;
       else tradeInWeight += weight;
@@ -137,7 +139,15 @@ export function buildClosingReportFigures(input: {
   return {
     sales: { amount: input.salesAmount, grams: formatGrams(salesWeight), missingWeight: salesMissingWeight },
     buyback: { amount: input.buybackAmount, grams: formatGrams(buybackWeight) },
-    tradeIn: { amount: String(tradeInAmount), grams: formatGrams(tradeInWeight), missingWeight: tradeInMissingWeight },
+    tradeIn: {
+      amount: String(tradeInAmount),
+      grams: formatGrams(tradeInWeight),
+      missingWeight: tradeInMissingWeight,
+      ...(input.tradeInCash?.payoutAmount && input.tradeInCash.payoutAmount !== "0"
+        ? { cashPayoutAmount: input.tradeInCash.payoutAmount } : {}),
+      ...(input.tradeInCash?.returnedAmount && input.tradeInCash.returnedAmount !== "0"
+        ? { cashPayoutReturnedAmount: input.tradeInCash.returnedAmount } : {}),
+    },
     incoming: { amount: String(buybackAmount + tradeInAmount), grams: formatGrams(buybackWeight + tradeInWeight) },
     atm: {
       amount: String(atmAmount),

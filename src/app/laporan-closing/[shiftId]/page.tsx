@@ -102,6 +102,12 @@ export default async function ClosingReportPage({ params, searchParams }: {
             </ReportTable>
             <ReportTable title="Kas laci">
               <Line label="Kas awal" value={formatClosingMoney(report.cashOpening)} />
+              {report.tradeIn.cashPayoutAmount ? (
+                <Line label="Selisih tunai Tukar Tambah" value={formatClosingMoney(`-${report.tradeIn.cashPayoutAmount}`)} />
+              ) : null}
+              {report.tradeIn.cashPayoutReturnedAmount ? (
+                <Line label="Selisih Tukar Tambah diterima kembali" value={formatClosingMoney(report.tradeIn.cashPayoutReturnedAmount)} />
+              ) : null}
               <Line label="Kas menurut sistem" value={formatClosingMoney(snapshot.expectedCash)} />
               <Line label="Kas fisik" value={formatClosingMoney(snapshot.actualCash)} />
               <Line label="Selisih kas" value={formatClosingMoney(snapshot.cashVariance)} strong />

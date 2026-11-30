@@ -516,9 +516,17 @@ function TransactionAccordion({
                     <dt className="mb-2 font-bold text-neutral-950">Rincian Pelunasan</dt>
                     <dd className="space-y-2">
                       {transaction.paymentBreakdown.map((payment, index) => (
-                        <div key={`${payment.method}-${index}`} className="flex items-center justify-between gap-3">
-                          <span className="text-neutral-600">{payment.label}</span>
-                          <span className="font-bold text-neutral-950">{formatAmount(payment.amount)}</span>
+                        <div key={`${payment.method}-${index}`}>
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-neutral-600">{payment.label}</span>
+                            <span className="font-bold text-neutral-950">{formatAmount(payment.amount)}</span>
+                          </div>
+                          {payment.tradeInCashPayoutAmount ? (
+                            <div className="mt-1 flex items-center justify-between gap-3">
+                              <span className="text-neutral-600">Selisih dibayar tunai</span>
+                              <span className="font-bold text-neutral-950">{formatAmount(String(payment.tradeInCashPayoutAmount))}</span>
+                            </div>
+                          ) : null}
                         </div>
                       ))}
                     </dd>

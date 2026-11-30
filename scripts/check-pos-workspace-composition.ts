@@ -64,11 +64,32 @@ assert.deepEqual(
     paidAmount: 900_000,
     remainingAmount: 0,
     totalChangeAmount: 0,
+    tradeInRemainingAmount: 0,
+    tradeInCashPayoutAmount: 0,
     canCheckout: true,
     checkoutDisabledReason: "Lanjutkan ke pembayaran.",
     canFinalizePayment: true,
   },
 );
+
+const tradeInWorkspace = getPosWorkspaceState({
+  panelMode: "payment",
+  itemCount: 1,
+  totalAmount: 1_149_500,
+  payments: [payment({
+    method: "trade_in", amount: 1_149_500, receivedAmount: null, tradeInValueAmount: 1_495_003,
+  })],
+  rawCustomerDepositUsedAmount: 0,
+  rawCustomerDepositInAmount: 0,
+  customerDepositBalance: 0,
+  hasSelectedCustomer: true,
+  hasRegister: true,
+  hasActiveShift: true,
+});
+assert.equal(tradeInWorkspace.remainingAmount, 0);
+assert.equal(tradeInWorkspace.totalChangeAmount, 0);
+assert.equal(tradeInWorkspace.tradeInCashPayoutAmount, 345_503);
+assert.equal(tradeInWorkspace.canFinalizePayment, true);
 
 assert.equal(getPosWorkspacePanelContent("cart", false), "cart");
 assert.equal(getPosWorkspacePanelContent("payment", false), "payment");

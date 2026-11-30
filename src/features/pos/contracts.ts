@@ -242,6 +242,7 @@ export type PosCheckoutPaymentInput = {
   method: PosManualPaymentMethod;
   amount: number;
   tradeInWeightGram?: string | null;
+  tradeInValueAmount?: number | null;
   manualPaymentProfileId?: string | null;
   verificationConfirmed?: boolean | null;
   receivedAmount?: number | null;
@@ -354,6 +355,7 @@ export type PosCheckoutSaleResult = {
   id: string;
   invoiceNumber: string;
   totalAmount: string;
+  tradeInCashPayoutAmount?: number;
   receiptCertificateJobId?: string | null;
 };
 
@@ -506,6 +508,7 @@ export type PosTransactionDetailPayment = PosTransactionPayment & {
   verifiedAt: Date | null;
   receivedAmount: number | null;
   changeAmount: number | null;
+  tradeInCashPayoutAmount?: number;
   note: string | null;
 };
 

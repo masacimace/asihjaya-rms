@@ -1,4 +1,5 @@
 import type { PosPaymentDraft } from "@/features/pos/payment-draft";
+import { getTradeInCashPayoutAmount } from "@/features/pos/trade-in";
 
 export type PosWorkspacePanelMode = "cart" | "payment" | "success";
 
@@ -22,6 +23,8 @@ export type PosWorkspaceState = {
   paidAmount: number;
   remainingAmount: number;
   totalChangeAmount: number;
+  tradeInRemainingAmount: number;
+  tradeInCashPayoutAmount: number;
   canCheckout: boolean;
   checkoutDisabledReason: string;
   canFinalizePayment: boolean;
@@ -57,6 +60,16 @@ export function getPosWorkspaceState({
     0,
   );
   const remainingAmount = Math.max(externalPaymentDueAmount - paidAmount, 0);
+  const tradeInPayments = payments.filter((payment) => payment.method === "trade_in");
+  const tradeInPaidAmount = tradeInPayments.reduce((total, payment) => total + payment.amount, 0);
+  const tradeInRemainingAmount = Math.max(
+    Math.min(remainingAmount, totalAmount - customerDepositUsedAmount - tradeInPaidAmount),
+    0,
+  );
+  const tradeInCashPayoutAmount = tradeInPayments.reduce(
+    (total, payment) => total + getTradeInCashPayoutAmount(payment.amount, payment.tradeInValueAmount),
+    0,
+  );
   const totalChangeAmount = payments.reduce(
     (total, payment) => total + payment.changeAmount,
     0,
@@ -84,6 +97,8 @@ export function getPosWorkspaceState({
     paidAmount,
     remainingAmount,
     totalChangeAmount,
+    tradeInRemainingAmount,
+    tradeInCashPayoutAmount,
     canCheckout,
     checkoutDisabledReason,
     canFinalizePayment,

@@ -63,6 +63,10 @@ assert.equal(normalizeCheckoutPayments({
   submittedPayments: [{ method: "trade_in", amount: 2_000_000, tradeInWeightGram: "4,25" }],
   paymentProfilesById: new Map(),
 })[0]?.tradeInWeightGram, "4.250");
+assert.equal(normalizeCheckoutPayments({
+  submittedPayments: [{ method: "trade_in", amount: 1_149_500, tradeInValueAmount: 1_495_003 }],
+  paymentProfilesById: new Map(),
+})[0]?.tradeInValueAmount, 1_495_003);
 for (const invalid of [
   { method: "trade_in" as const, amount: 0 },
   { method: "trade_in" as const, amount: -1 },
@@ -70,6 +74,8 @@ for (const invalid of [
   { method: "trade_in" as const, amount: 2_000_000, changeAmount: 100 },
   { method: "trade_in" as const, amount: 2_000_000, tradeInWeightGram: "0" },
   { method: "trade_in" as const, amount: 2_000_000, tradeInWeightGram: "0.0009" },
+  { method: "trade_in" as const, amount: 2_000_000, tradeInValueAmount: 1_000_000 },
+  { method: "cash" as const, amount: 2_000_000, receivedAmount: 2_000_000, tradeInValueAmount: 3_000_000 },
 ]) {
   assert.throws(() => normalizeCheckoutPayments({ submittedPayments: [invalid], paymentProfilesById: new Map() }), CheckoutValidationError);
 }

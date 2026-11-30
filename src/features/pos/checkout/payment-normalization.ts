@@ -65,6 +65,15 @@ export function normalizeCheckoutPayments({
       );
     }
 
+    const tradeInValueAmount = payment.tradeInValueAmount;
+    if (tradeInValueAmount != null && (
+      method !== "trade_in" ||
+      !Number.isSafeInteger(tradeInValueAmount) ||
+      tradeInValueAmount < amount
+    )) {
+      throw new CheckoutValidationError("Nilai barang Tukar Tambah tidak valid.");
+    }
+
     if (method === "cash") {
       if (
         receivedAmount === null ||
@@ -124,6 +133,7 @@ export function normalizeCheckoutPayments({
         method,
         amount,
         ...(weight ? { tradeInWeightGram: weight } : {}),
+        ...(tradeInValueAmount != null && tradeInValueAmount > amount ? { tradeInValueAmount } : {}),
         receivedAmount: null,
         changeAmount: 0,
         provider: null,

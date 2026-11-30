@@ -31,6 +31,7 @@ import {
   getCashMovementSignedAmount,
 } from "@/features/cash-movements/queries";
 import { requirePermission } from "@/lib/auth/session";
+import { TRADE_IN_PAYOUT_REFERENCE, TRADE_IN_PAYOUT_REVERSAL_REFERENCE } from "@/features/pos/trade-in";
 import { cn } from "@/lib/utils";
 
 export const metadata = {
@@ -74,6 +75,9 @@ function getMovementDisplayLabel(
   ) {
     return "Dana Tambahan Buyback";
   }
+
+  if (movement.referenceType === TRADE_IN_PAYOUT_REFERENCE) return "Selisih tunai Tukar Tambah";
+  if (movement.referenceType === TRADE_IN_PAYOUT_REVERSAL_REFERENCE) return "Pengembalian selisih Tukar Tambah";
 
   return movementTypeLabels[movement.type];
 }
@@ -231,7 +235,11 @@ function ReferenceLink({ movement }: { movement: AdminCashMovementRow }) {
     );
   }
 
-  if (movement.referenceType === "sale" && movement.referenceId) {
+  if (movement.referenceId && (
+    movement.referenceType === "sale" ||
+    movement.referenceType === TRADE_IN_PAYOUT_REFERENCE ||
+    movement.referenceType === TRADE_IN_PAYOUT_REVERSAL_REFERENCE
+  )) {
     return (
       <Link
         href={`/admin/penjualan/${movement.referenceId}`}
@@ -513,6 +521,18 @@ export default async function KasPage({ searchParams }: PageProps) {
                 {formatSignedMoney(data.summary.closingAdjustments)}
               </p>
             </div>
+            {data.summary.tradeInCashPayouts > 0 ? (
+              <div className="flex items-center justify-between gap-3 sm:block">
+                <span className="text-[var(--muted)]">Selisih tunai Tukar Tambah</span>
+                <p className="font-semibold text-red-700 sm:mt-1">-{formatMoney(data.summary.tradeInCashPayouts)}</p>
+              </div>
+            ) : null}
+            {data.summary.tradeInCashPayoutReturns > 0 ? (
+              <div className="flex items-center justify-between gap-3 sm:block">
+                <span className="text-[var(--muted)]">Pengembalian selisih Tukar Tambah</span>
+                <p className="font-semibold text-emerald-700 sm:mt-1">+{formatMoney(data.summary.tradeInCashPayoutReturns)}</p>
+              </div>
+            ) : null}
           </div>
         </article>
 

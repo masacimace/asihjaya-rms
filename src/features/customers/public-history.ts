@@ -16,6 +16,7 @@ import {
   sales,
 } from "@/db/schema";
 import { getCustomerDepositBalancesForCustomer } from "@/features/customer-deposits/queries";
+import { getTradeInCashPayoutAmount } from "@/features/pos/trade-in";
 import {
   createPublicHistoryVerificationUrl,
   verifyPublicHistoryVerificationToken,
@@ -78,6 +79,7 @@ export type PublicCustomerHistorySaleTransaction =
       method: string;
       label: string;
       amount: string;
+      tradeInCashPayoutAmount?: number;
     }>;
   };
 
@@ -748,6 +750,7 @@ export async function getPublicCustomerHistoryData(
             method: payments.method,
             status: payments.status,
             amount: payments.amount,
+            metadata: payments.metadata,
           })
           .from(payments)
           .where(inArray(payments.saleId, saleIds))
@@ -991,11 +994,17 @@ export async function getPublicCustomerHistoryData(
         paymentMethods,
         paymentBreakdown: (paymentsBySaleId.get(sale.id) ?? [])
           .filter((payment) => payment.status === "paid" || payment.status === "refunded")
-          .map((payment) => ({
-            method: payment.method,
-            label: getPaymentMethodLabel(payment.method),
-            amount: payment.amount,
-          })),
+          .map((payment) => {
+            const payout = payment.method === "trade_in"
+              ? getTradeInCashPayoutAmount(payment.amount, payment.metadata?.tradeInValueAmount)
+              : 0;
+            return {
+              method: payment.method,
+              label: getPaymentMethodLabel(payment.method),
+              amount: payment.amount,
+              ...(payout > 0 ? { tradeInCashPayoutAmount: payout } : {}),
+            };
+          }),
         customerDeposit: {
           usedAmount: String(customerDepositUsedAmount),
           inAmount: String(customerDepositInAmount),

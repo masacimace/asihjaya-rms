@@ -110,6 +110,7 @@ import {
   lookupPosItemByScanValue,
 } from "@/features/pos/queries";
 import { lockCustomerDepositBalance } from "@/features/customers/deposit-balance-lock";
+import { getTradeInCashPayoutAmount, TRADE_IN_PAYOUT_REFERENCE } from "@/features/pos/trade-in";
 import { getClientIp } from "@/lib/http/client-ip";
 import {
   getBusinessCompactDate,
@@ -2432,6 +2433,7 @@ export async function completePosCheckoutAction(
       method: payment.method,
       amount: payment.amount,
       tradeInWeightGram: payment.tradeInWeightGram,
+      tradeInValueAmount: payment.tradeInValueAmount,
       manualPaymentProfileId: payment.manualPaymentProfileId,
       verificationConfirmed: null,
       receivedAmount: payment.receivedAmount,
@@ -2688,6 +2690,8 @@ export async function completePosCheckoutAction(
         .select({
           id: shifts.id,
           status: shifts.status,
+          openingCash: shifts.openingCash,
+          expectedCash: shifts.expectedCash,
         })
         .from(shifts)
         .where(
@@ -3010,6 +3014,10 @@ export async function completePosCheckoutAction(
           total + pricing.laborAmount + pricing.adjustmentAmount,
         0,
       );
+      const tradeInCashPayoutAmount = normalizedPayments.reduce(
+        (total, payment) => total + getTradeInCashPayoutAmount(payment.amount, payment.tradeInValueAmount),
+        0,
+      );
       const financialReconciliation = reconcileCheckoutFinancials({
         subtotalAmount,
         discountAmount: approvedDiscountAmount,
@@ -3020,6 +3028,7 @@ export async function completePosCheckoutAction(
         tradeInAmount: normalizedPayments
           .filter((payment) => payment.method === "trade_in")
           .reduce((total, payment) => total + payment.amount, 0),
+        tradeInCashPayoutAmount,
       });
 
       if (!financialReconciliation.ok) {
@@ -3053,6 +3062,16 @@ export async function completePosCheckoutAction(
       }
 
       const { totalAmount, externalPaymentDueAmount } = financialReconciliation;
+      const cashPaidAmount = normalizedPayments
+        .filter((payment) => payment.method === "cash")
+        .reduce((total, payment) => total + payment.amount, 0);
+      const shiftCash = BigInt(activeShift.expectedCash ?? activeShift.openingCash);
+
+      if (tradeInCashPayoutAmount > 0 && BigInt(tradeInCashPayoutAmount) > shiftCash + BigInt(cashPaidAmount)) {
+        throw new CheckoutValidationError(
+          `Kas shift tidak cukup untuk membayar selisih Tukar Tambah ${formatServerCurrency(tradeInCashPayoutAmount)}.`,
+        );
+      }
 
       const invoiceNumber = generateInvoiceNumber({
         outletCode: primaryOutlet.code,
@@ -3265,6 +3284,7 @@ export async function completePosCheckoutAction(
               source: "pos.simple_payment_v1",
               methodLabel: manualPaymentMethodLabels[payment.method],
               ...(payment.tradeInWeightGram ? { tradeInWeightGram: payment.tradeInWeightGram } : {}),
+              ...(payment.tradeInValueAmount !== undefined ? { tradeInValueAmount: payment.tradeInValueAmount } : {}),
               receivedAmount: payment.receivedAmount,
               changeAmount: payment.changeAmount,
               note: payment.note,
@@ -3284,10 +3304,6 @@ export async function completePosCheckoutAction(
         );
       }
 
-      const cashPaidAmount = normalizedPayments
-        .filter((payment) => payment.method === "cash")
-        .reduce((total, payment) => total + payment.amount, 0);
-
       if (cashPaidAmount > 0) {
         await transaction.insert(cashMovements).values({
           shiftId: activeShift.id,
@@ -3299,11 +3315,26 @@ export async function completePosCheckoutAction(
           createdBy: auth.user.id,
           createdAt: now,
         });
+      }
 
+      if (tradeInCashPayoutAmount > 0) {
+        await transaction.insert(cashMovements).values({
+          shiftId: activeShift.id,
+          type: "cash_out",
+          amount: String(tradeInCashPayoutAmount),
+          referenceType: TRADE_IN_PAYOUT_REFERENCE,
+          referenceId: sale.id,
+          reason: `Selisih tunai Tukar Tambah ${invoiceNumber}.`,
+          createdBy: auth.user.id,
+          createdAt: now,
+        });
+      }
+
+      if (cashPaidAmount !== tradeInCashPayoutAmount) {
         await transaction
           .update(shifts)
           .set({
-            expectedCash: sql`coalesce(${shifts.expectedCash}, 0) + ${cashPaidAmount}`,
+            expectedCash: sql`coalesce(${shifts.expectedCash}, ${shifts.openingCash}) + ${cashPaidAmount - tradeInCashPayoutAmount}`,
             updatedAt: now,
           })
           .where(eq(shifts.id, activeShift.id));
@@ -3413,9 +3444,11 @@ export async function completePosCheckoutAction(
           customerDepositUsedAmount: String(customerDepositUsedAmount),
           customerDepositInAmount: String(customerDepositInAmount),
           externalPaymentDueAmount: String(externalPaymentDueAmount),
+          ...(tradeInCashPayoutAmount > 0 ? { tradeInCashPayoutAmount: String(tradeInCashPayoutAmount) } : {}),
           payments: normalizedPayments.map((payment) => ({
             method: payment.method,
             amount: String(payment.amount),
+            ...(payment.tradeInValueAmount !== undefined ? { tradeInValueAmount: String(payment.tradeInValueAmount) } : {}),
             provider: payment.provider,
             reference: payment.reference,
             changeAmount: payment.changeAmount,
@@ -3517,6 +3550,7 @@ export async function completePosCheckoutAction(
       return {
         ...sale,
         receiptCertificateJobId: receiptCertificateJob.job.id,
+        tradeInCashPayoutAmount,
       };
     });
 
@@ -3555,6 +3589,7 @@ export async function completePosCheckoutAction(
         invoiceNumber: createdSale.invoiceNumber,
         totalAmount: createdSale.totalAmount,
         receiptCertificateJobId: createdSale.receiptCertificateJobId,
+        ...(createdSale.tradeInCashPayoutAmount > 0 ? { tradeInCashPayoutAmount: createdSale.tradeInCashPayoutAmount } : {}),
       },
       recovery: claimResult.replay ? "replayed" : "created",
     });

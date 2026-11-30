@@ -15,6 +15,7 @@ import { getBuybackHistoryData } from "@/features/buybacks/queries";
 import { completeBuybackTransaction } from "@/features/buybacks/service";
 import type { NormalizedBuybackPayload } from "@/features/buybacks/contracts";
 import { getProductItemDetail } from "@/features/inventory/product-item-queries";
+import { loadClosingReportFigures } from "@/features/closing-reports/queries";
 import { createPublicHistoryVerificationUrl } from "@/features/sales/verification/receipt-token";
 import {
   claimPosCheckoutAttempt,
@@ -24,6 +25,7 @@ import {
 } from "@/features/pos/checkout-attempt-service";
 import { type PosCheckoutPayload } from "@/features/pos/contracts";
 import { getPosCheckoutRecoveryStatus } from "@/features/pos/checkout-recovery";
+import { TRADE_IN_PAYOUT_REFERENCE, TRADE_IN_PAYOUT_REVERSAL_REFERENCE } from "@/features/pos/trade-in";
 import {
   claimProductItemsForSale,
   type InventorySaleClaimTransaction,
@@ -1001,6 +1003,61 @@ test("trade-in payment keeps full receipt value, exposes portal breakdown and re
   assert.equal(cashOut.amount, "3000000");
   const refundedTradeIn = await queryOne<{ amount: string }>(`select amount::text as amount from payment_refunds where sale_id = $1 and method = 'trade_in'`, [sale.saleId]);
   assert.equal(refundedTradeIn.amount, "2000000");
+});
+
+test("cash surplus on Trade In is reported and only returned to the drawer after confirmation", async ({ organizationA: fixture }) => {
+  const totalAmount = 1_149_500;
+  const tradeInValueAmount = 1_495_003;
+  const cashPayout = 345_503;
+  const openingCash = 1_000_000;
+  const sale = await createSale(fixture, { totalAmount });
+  const itemId = fixture.itemIds[0]!;
+
+  await pool.query("update product_items set availability = 'sold', location_state = 'customer' where id = $1", [itemId]);
+  await pool.query(
+    "insert into sale_items (sale_id, product_item_id, line_number, list_price_amount, discount_amount, final_price_amount, snapshot) values ($1, $2, 1, $3, 0, $3, '{}')",
+    [sale.saleId, itemId, totalAmount],
+  );
+  await pool.query(
+    "insert into payments (sale_id, method, provider, amount, status, metadata, paid_at, verified_at, verified_by) values ($1, 'trade_in', 'manual', $2, 'paid', $3, $4, $4, $5)",
+    [sale.saleId, totalAmount, JSON.stringify({ tradeInValueAmount, tradeInWeightGram: "4.250" }), TEST_NOW, fixture.makerId],
+  );
+  await pool.query(
+    "insert into cash_movements (shift_id, type, amount, reference_type, reference_id, created_by) values ($1, 'cash_out', $2, $3, $4, $5)",
+    [fixture.shiftId, cashPayout, TRADE_IN_PAYOUT_REFERENCE, sale.saleId, fixture.makerId],
+  );
+  await pool.query("update shifts set opening_cash = $2, expected_cash = $3 where id = $1", [
+    fixture.shiftId, openingCash, openingCash - cashPayout,
+  ]);
+
+  const report = await loadClosingReportFigures(db, fixture);
+  assert.equal(report.sales.amount, String(totalAmount));
+  assert.equal(report.incoming.amount, String(tradeInValueAmount));
+  assert.equal(report.tradeIn.cashPayoutAmount, String(cashPayout));
+  assert.deepEqual(report.expenses, []);
+
+  const correction = {
+    kind: "void" as const,
+    saleId: sale.saleId,
+    organizationId: fixture.organizationId,
+    accessibleOutletIds: [fixture.outletId],
+    actor: { id: fixture.makerId, fullName: "Kasir Test" },
+    requestMetadata: { ipAddress: null, userAgent: null },
+  };
+  await assert.rejects(executeSaleReversal(correction), (error) =>
+    error instanceof SaleReversalTransactionError && error.code === "TRADE_IN_PAYOUT_RETURN_REQUIRED",
+  );
+  const reversed = await executeSaleReversal({ ...correction, tradeInPayoutReturned: true });
+  assert.equal(reversed.tradeInPayoutReturnedAmount, cashPayout);
+  assert.equal(reversed.cashRefundAmount, 0);
+  assert.equal((await queryOne<{ expected_cash: string }>(
+    "select expected_cash from shifts where id = $1", [fixture.shiftId],
+  )).expected_cash, String(openingCash));
+  await assert.rejects(executeSaleReversal({ ...correction, tradeInPayoutReturned: true }));
+  assert.equal(await queryCount("cash_movements", "where reference_type = $1 and reference_id = $2", [
+    TRADE_IN_PAYOUT_REVERSAL_REFERENCE, sale.saleId,
+  ]), 1);
+  assert.equal((await loadClosingReportFigures(db, fixture)).tradeIn.cashPayoutReturnedAmount, String(cashPayout));
 });
 
 test("receipt preserves per-item historical labor and leaves legacy items empty", async ({ organizationA }) => {

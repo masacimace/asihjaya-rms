@@ -1,6 +1,7 @@
 import * as XLSX from "xlsx";
 
 import { styleBankInflowWorkbookBuffer } from "@/features/bank-inflows/bank-inflow-xlsx-styles";
+import { TRADE_IN_PAYOUT_REFERENCE, TRADE_IN_PAYOUT_REVERSAL_REFERENCE } from "@/features/pos/trade-in";
 import type {
   AdminCashMovementListData,
   AdminCashMovementRow,
@@ -105,6 +106,9 @@ function getCashMovementTypeLabel(
   if (row.type === "cash_in" && row.referenceType === "buyback_funding") {
     return "Dana Tambahan Buyback";
   }
+
+  if (row.referenceType === TRADE_IN_PAYOUT_REFERENCE) return "Selisih tunai Tukar Tambah";
+  if (row.referenceType === TRADE_IN_PAYOUT_REVERSAL_REFERENCE) return "Pengembalian selisih Tukar Tambah";
 
   return cashMovementTypeLabels[row.type];
 }

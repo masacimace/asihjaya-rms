@@ -134,7 +134,13 @@ const tradeInDraft: PosPaymentDraft = {
   changeAmount: 0,
 };
 assert.equal(isStoredCheckoutPayment(tradeInDraft), true);
-assert.equal(getPaymentConfig("trade_in").allowOverpayment, false);
+assert.equal(getPaymentConfig("trade_in").allowOverpayment, true);
+const tradeInWithPayout = { ...tradeInDraft, amount: 1_149_500, tradeInValueAmount: 1_495_003 };
+assert.equal(isStoredCheckoutPayment(tradeInWithPayout), true);
+assert.equal(getPaymentDraftValidationMessage({
+  payments: [tradeInWithPayout], totalAmount: 1_149_500,
+}), null);
+assert.equal(isStoredCheckoutPayment({ ...tradeInWithPayout, tradeInValueAmount: 1_000_000 }), false);
 assert.equal(getPaymentDraftValidationMessage({
   payments: [tradeInDraft, { ...cashDraft, amount: 3_000_000, receivedAmount: 3_000_000, changeAmount: 0 }],
   totalAmount: 5_000_000,

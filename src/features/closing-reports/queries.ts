@@ -5,6 +5,7 @@ import {
   outlets, payments, saleItems, sales, shifts,
 } from "@/db/schema";
 import type { AuthContext } from "@/lib/auth/session";
+import { TRADE_IN_PAYOUT_REFERENCE, TRADE_IN_PAYOUT_REVERSAL_REFERENCE } from "@/features/pos/trade-in";
 import { buildClosingReportFigures } from "./figures";
 
 type ClosingQueryClient = Pick<typeof db, "select">;
@@ -25,7 +26,7 @@ export async function loadClosingReportFigures(
     eq(buybacks.outletId, scope.outletId),
     eq(buybacks.status, "completed"),
   );
-  const [saleTotals, soldItems, buybackTotals, incomingItems, paymentRows, cashOut] = await Promise.all([
+  const [saleTotals, soldItems, buybackTotals, incomingItems, paymentRows, cashOut, [tradeInCash]] = await Promise.all([
     client.select({ amount: sql<string>`coalesce(sum(${sales.totalAmount}), 0)::text` })
       .from(sales).where(saleFilter),
     client.select({ invoice: sales.invoiceNumber, snapshot: saleItems.snapshot })
@@ -55,6 +56,10 @@ export async function loadClosingReportFigures(
         eq(cashMovements.type, "cash_out"),
         eq(cashMovements.referenceType, "manual"),
       )).orderBy(cashMovements.createdAt, cashMovements.id),
+    client.select({
+      payoutAmount: sql<string>`coalesce(sum(${cashMovements.amount}) filter (where ${cashMovements.type} = 'cash_out' and ${cashMovements.referenceType} = ${TRADE_IN_PAYOUT_REFERENCE}), 0)::text`,
+      returnedAmount: sql<string>`coalesce(sum(${cashMovements.amount}) filter (where ${cashMovements.type} = 'cash_in' and ${cashMovements.referenceType} = ${TRADE_IN_PAYOUT_REVERSAL_REFERENCE}), 0)::text`,
+    }).from(cashMovements).where(eq(cashMovements.shiftId, scope.shiftId)),
   ]);
 
   return buildClosingReportFigures({
@@ -64,6 +69,7 @@ export async function loadClosingReportFigures(
     buybackItems: incomingItems,
     payments: paymentRows.map((row) => ({ ...row, metadata: row.metadata ?? {} })),
     cashOut,
+    tradeInCash,
   });
 }
 

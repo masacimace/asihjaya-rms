@@ -17,6 +17,10 @@ import {
 } from "@/db/schema";
 import { publishSaleReversalCompletedNotificationInTransaction } from "@/features/notifications/sale-reversals";
 import { publishReturnAwaitingReceiptNotificationInTransaction } from "@/features/notifications/returns";
+import {
+  TRADE_IN_PAYOUT_REFERENCE,
+  TRADE_IN_PAYOUT_REVERSAL_REFERENCE,
+} from "@/features/pos/trade-in";
 
 export type SaleReversalKind = "void" | "refund";
 
@@ -35,6 +39,7 @@ export type ExecuteSaleReversalInput = {
     fullName: string;
   };
   executionNote?: string | null;
+  tradeInPayoutReturned?: boolean;
   requestMetadata: RequestMetadata;
   now?: Date;
 };
@@ -43,6 +48,7 @@ export type ExecuteSaleReversalResult = {
   invoiceNumber: string;
   returnedItemCount: number;
   cashRefundAmount: number;
+  tradeInPayoutReturnedAmount?: number;
   paidAmount: number;
   paymentRefundCount: number;
   refundShiftId: string | null;
@@ -56,6 +62,7 @@ export class SaleReversalTransactionError extends Error {
     | "NOT_FOUND"
     | "INVALID_STATE"
     | "ACTIVE_SHIFT_REQUIRED"
+    | "TRADE_IN_PAYOUT_RETURN_REQUIRED"
     | "PAYMENT_MISMATCH"
     | "INVENTORY_STATE_CONFLICT"
     | "CONCURRENT_STATE_CHANGE";
@@ -258,12 +265,30 @@ export async function executeSaleReversal(
       );
     }
 
+    const [tradeInPayout] = await tx
+      .select({ amount: cashMovements.amount })
+      .from(cashMovements)
+      .where(and(
+        eq(cashMovements.referenceType, TRADE_IN_PAYOUT_REFERENCE),
+        eq(cashMovements.referenceId, sale.id),
+        eq(cashMovements.type, "cash_out"),
+      ))
+      .limit(1);
+    const tradeInPayoutReturnedAmount = parseMoney(tradeInPayout?.amount);
+
+    if (tradeInPayoutReturnedAmount > 0 && !input.tradeInPayoutReturned) {
+      throw new SaleReversalTransactionError(
+        "TRADE_IN_PAYOUT_RETURN_REQUIRED",
+        "Terima kembali selisih tunai Tukar Tambah dari customer dan konfirmasi sebelum memproses koreksi.",
+      );
+    }
+
     let refundShift: {
       id: string;
       expectedCash: string | null;
     } | null = null;
 
-    if (cashPaidAmount > 0) {
+    if (cashPaidAmount > 0 || tradeInPayoutReturnedAmount > 0) {
       const refundShiftRows = await tx
         .select({
           id: shifts.id,
@@ -278,14 +303,15 @@ export async function executeSaleReversal(
           ),
         )
         .orderBy(desc(shifts.openedAt))
-        .limit(1);
+        .limit(1)
+        .for("update");
 
       refundShift = refundShiftRows[0] ?? null;
 
       if (!refundShift) {
         throw new SaleReversalTransactionError(
           "ACTIVE_SHIFT_REQUIRED",
-          `Pembayaran cash hanya dapat direfund melalui shift open pada register ${sale.registerCode} — ${sale.registerName}. Buka shift register tersebut terlebih dahulu.`,
+          `Buka shift register ${sale.registerCode} — ${sale.registerName} sebelum mencatat koreksi kas.`,
         );
       }
     }
@@ -564,8 +590,8 @@ export async function executeSaleReversal(
       );
     }
 
-    if (cashPaidAmount > 0 && refundShift) {
-      await tx.insert(cashMovements).values({
+    if (refundShift) {
+      if (cashPaidAmount > 0) await tx.insert(cashMovements).values({
         shiftId: refundShift.id,
         type: "cash_refund",
         amount: String(cashPaidAmount),
@@ -578,11 +604,21 @@ export async function executeSaleReversal(
         createdBy: input.actor.id,
         createdAt: now,
       });
+      if (tradeInPayoutReturnedAmount > 0) await tx.insert(cashMovements).values({
+        shiftId: refundShift.id,
+        type: "cash_in",
+        amount: String(tradeInPayoutReturnedAmount),
+        referenceType: TRADE_IN_PAYOUT_REVERSAL_REFERENCE,
+        referenceId: sale.id,
+        reason: `Selisih tunai Tukar Tambah ${sale.invoiceNumber} diterima kembali dari customer.`,
+        createdBy: input.actor.id,
+        createdAt: now,
+      });
 
       const updatedShifts = await tx
         .update(shifts)
         .set({
-          expectedCash: sql`coalesce(${shifts.expectedCash}, 0) - ${String(cashPaidAmount)}`,
+          expectedCash: sql`coalesce(${shifts.expectedCash}, ${shifts.openingCash}) + ${tradeInPayoutReturnedAmount - cashPaidAmount}`,
           updatedAt: now,
         })
         .where(and(eq(shifts.id, refundShift.id), eq(shifts.status, "open")))
@@ -630,6 +666,7 @@ export async function executeSaleReversal(
         pendingReturnItemCount,
         returnCaseId,
         cashRefundAmount: cashPaidAmount,
+        ...(tradeInPayoutReturnedAmount > 0 ? { tradeInPayoutReturnedAmount } : {}),
         refundShiftId: refundShift?.id ?? null,
         paymentStatus: "refunded",
         paymentRefundCount: insertedRefunds.length,
@@ -682,6 +719,7 @@ export async function executeSaleReversal(
       returnedItemCount,
       cashRefundAmount: cashPaidAmount,
       paidAmount,
+      ...(tradeInPayoutReturnedAmount > 0 ? { tradeInPayoutReturnedAmount } : {}),
       paymentRefundCount: insertedRefunds.length,
       refundShiftId: refundShift?.id ?? null,
       returnCaseId,

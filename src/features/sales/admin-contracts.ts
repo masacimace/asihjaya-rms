@@ -214,6 +214,7 @@ export type AdminSalesListData = {
 };
 
 export type AdminSaleDetailPayment = AdminSaleListPayment & {
+  tradeInCashPayoutAmount?: number;
   id: string;
   paidAt: Date | null;
   verifiedAt: Date | null;

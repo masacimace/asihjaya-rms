@@ -227,6 +227,19 @@ function checkTradeInReceipt(Component: RenderComponent) {
       }
     }
   }
+
+  const data = buildSingleItemFixture();
+  const payment = data.payments[0]!;
+  data.sale.totalAmount = "1149500";
+  data.payments = [{
+    ...payment, method: "trade_in", amount: "1149500", metadata: { tradeInValueAmount: 1_495_003 },
+  }];
+  const documentProfileId = RECEIPT_DOCUMENT_PROFILE_A5_LANDSCAPE_V1;
+  const full = buildHtml(Component, { data, documentProfileId, renderMode: RECEIPT_CERTIFICATE_RENDER_MODE_FULL_DESIGN });
+  assert.match(full, /Nilai Tukar Tambah<\/span><strong>[^<]*1\.495\.003/);
+  assert.match(full, /Selisih dibayar tunai<\/span><strong>[^<]*345\.503/);
+  const overlay = buildHtml(Component, { data, documentProfileId, renderMode: RECEIPT_CERTIFICATE_RENDER_MODE_PREPRINTED_OVERLAY });
+  assert.doesNotMatch(overlay, /Selisih dibayar tunai/);
 }
 
 function formatRupiah(value: string | number) {
