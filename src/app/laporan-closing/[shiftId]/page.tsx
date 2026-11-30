@@ -72,9 +72,12 @@ export default async function ClosingReportPage({ params, searchParams }: {
           </header>
           <ReportTable title="Penjualan dan barang masuk">
             <Line label="P.K · Penjualan keluar" weight={formatClosingGrams(report.sales.grams)} value={formatClosingMoney(report.sales.amount)} />
-            <Line label="Buyback" weight={formatClosingGrams(report.buyback.grams)} value={formatClosingMoney(report.buyback.amount)} />
-            <Line label="Tukar Tambah" weight={report.tradeIn.missingWeight && report.tradeIn.grams === "0.000" ? "Belum tercatat" : formatClosingGrams(report.tradeIn.grams)} value={formatClosingMoney(report.tradeIn.amount)} />
-            <Line label="P.M · Penjualan masuk" weight={formatClosingGrams(report.incoming.grams)} value={formatClosingMoney(report.incoming.amount)} strong />
+            <Line
+              label="P.M · Penjualan masuk (Buyback + Tukar Tambah)"
+              weight={formatClosingGrams(report.incoming.grams)}
+              value={formatClosingMoney(report.incoming.amount)}
+              strong
+            />
           </ReportTable>
           {report.tradeIn.missingWeight || report.sales.missingWeight ? (
             <p className="mt-1 text-xs">
