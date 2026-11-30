@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Wallet, X } from "lucide-react";
 import { createQuickCashMovementAction } from "@/app/actions/cash-movements";
 import {
-  cashMovementCategoryLabels,
+  CASH_MOVEMENT_CATEGORY_MAX_LENGTH,
   initialAdminCashMovementActionState,
 } from "@/features/cash-movements/contracts";
 
@@ -59,22 +59,31 @@ function QuickCashForm({ shifts, onClose }: { shifts: QuickCashShift[]; onClose:
       {direction === "cash_out" ? (
         <label className="block text-sm font-medium">
           Kategori
-          <select required name="category" value={category} onChange={(event) => setCategory(event.target.value)} className={fieldClass}>
-            <option value="" disabled>Pilih kategori</option>
-            {Object.entries(cashMovementCategoryLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
+          <input
+            required
+            name="category"
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+            maxLength={CASH_MOVEMENT_CATEGORY_MAX_LENGTH}
+            placeholder="Contoh: Uang makan atau biaya parkir"
+            className={fieldClass}
+          />
         </label>
       ) : null}
       <label className="block text-sm font-medium">
         Nominal (Rp)
         <input required name="amount" inputMode="numeric" pattern="[0-9.]+" maxLength={15} className={fieldClass} />
       </label>
-      {direction === "cash_in" || category === "other" ? (
-        <label className="block text-sm font-medium">
-          Catatan
-          <textarea required name="reason" minLength={5} maxLength={500} className="mt-1 block w-full rounded-xl border border-neutral-300 p-3" />
-        </label>
-      ) : null}
+      <label className="block text-sm font-medium">
+        {direction === "cash_in" ? "Catatan" : "Catatan (opsional)"}
+        <textarea
+          required={direction === "cash_in"}
+          name="reason"
+          minLength={5}
+          maxLength={500}
+          className="mt-1 block w-full rounded-xl border border-neutral-300 p-3"
+        />
+      </label>
       {state.status === "error" ? (
         <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-900">
           <p>{state.message}</p>

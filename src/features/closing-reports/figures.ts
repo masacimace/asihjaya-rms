@@ -1,4 +1,4 @@
-import { cashMovementCategoryLabels, isCashMovementCategory } from "@/features/cash-movements/contracts";
+import { getCashOutCategoryLabel } from "@/features/cash-movements/contracts";
 import type { ClosingReportFigures } from "./contracts";
 
 const ZERO = BigInt(0);
@@ -67,11 +67,11 @@ export function buildClosingReportFigures(input: {
   buybackAmount: string;
   buybackItems: { weightGram: string }[];
   payments: PaymentLine[];
-  cashOut: { category: string | null; amount: string }[];
+  cashOut: { category: string | null; categoryLabel?: string | null; amount: string }[];
 }): ClosingReportFigures {
   const groupedWeight = new Map<string, bigint>();
   const banks = new Map<string, bigint>(REPORT_BANKS.map((bank) => [bank, ZERO]));
-  const expenses = new Map<string, bigint>();
+  const expenses = new Map<string, { label: string; amount: bigint }>();
   const reweighItems: ClosingReportFigures["reweigh"]["items"] = [];
   let salesWeight = ZERO;
   let salesMissingWeight = 0;
@@ -119,10 +119,13 @@ export function buildClosingReportFigures(input: {
   }
 
   for (const movement of input.cashOut) {
-    const label = isCashMovementCategory(movement.category)
-      ? cashMovementCategoryLabels[movement.category]
-      : "Kas keluar manual lainnya";
-    addAmount(expenses, label, BigInt(movement.amount));
+    const label = getCashOutCategoryLabel(movement.category, movement.categoryLabel);
+    const key = label.toLocaleLowerCase("id-ID");
+    const existing = expenses.get(key);
+    expenses.set(key, {
+      label: existing?.label ?? label,
+      amount: (existing?.amount ?? ZERO) + BigInt(movement.amount),
+    });
   }
 
   const buybackAmount = BigInt(input.buybackAmount);
@@ -144,7 +147,7 @@ export function buildClosingReportFigures(input: {
       .filter((label) => groupedWeight.has(label) || !label.startsWith("Kadar "))
       .map((label) => ({ label, grams: formatGrams(groupedWeight.get(label) ?? ZERO) })),
     reweigh: { grams: formatGrams(reweighWeight), items: reweighItems },
-    expenses: Array.from(expenses, ([label, amount]) => ({ label, amount: String(amount) }))
+    expenses: Array.from(expenses.values(), ({ label, amount }) => ({ label, amount: String(amount) }))
       .sort((left, right) => left.label.localeCompare(right.label, "id")),
   };
 }

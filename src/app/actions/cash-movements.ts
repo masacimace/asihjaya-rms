@@ -8,9 +8,9 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { auditLogs, cashMovements, outlets, registers, shifts } from "@/db/schema";
 import {
-  cashMovementCategoryLabels,
-  isCashMovementCategory,
+  CASH_MOVEMENT_CATEGORY_MAX_LENGTH,
   isUuid,
+  normalizeCashMovementCategory,
   type AdminCashMovementActionState,
   type ManualCashMovementType,
 } from "@/features/cash-movements/contracts";
@@ -127,11 +127,11 @@ async function recordCashMovement(
   const type = parseManualMovementType(readText(formData, "type"));
   const rawAmount = readText(formData, "amount");
   const amount = /^\d+(?:\.\d{3})*$/.test(rawAmount) ? parseCashAmountInput(rawAmount) : Number.NaN;
-  const rawCategory = readText(formData, "category");
-  const category = type === "cash_out" && isCashMovementCategory(rawCategory) ? rawCategory : null;
-  const reason = category && category !== "other"
-    ? cashMovementCategoryLabels[category]
-    : readText(formData, "reason").slice(0, 500);
+  const category = type === "cash_out"
+    ? normalizeCashMovementCategory(readText(formData, "category"))
+    : null;
+  const note = readText(formData, "reason").slice(0, 500);
+  const reason = note || category || "";
 
   const fieldErrors: Record<string, string> = {};
 
@@ -142,8 +142,14 @@ async function recordCashMovement(
   if (!type) {
     fieldErrors.type = "Pilih tipe kas masuk atau kas keluar.";
   }
-  if (rawCategory && !isCashMovementCategory(rawCategory)) {
-    fieldErrors.category = "Pilih kategori kas yang valid.";
+  if (type === "cash_out") {
+    if (!category || !/[^\s\p{C}]/u.test(category)) {
+      fieldErrors.category = "Isi kategori kas keluar.";
+    } else if (category.length > CASH_MOVEMENT_CATEGORY_MAX_LENGTH) {
+      fieldErrors.category = `Kategori maksimal ${CASH_MOVEMENT_CATEGORY_MAX_LENGTH} karakter.`;
+    } else if (/\p{Cc}/u.test(category)) {
+      fieldErrors.category = "Kategori mengandung karakter yang tidak valid.";
+    }
   }
 
   if (!Number.isSafeInteger(amount) || amount <= 0) {
@@ -152,7 +158,7 @@ async function recordCashMovement(
     fieldErrors.amount = "Nominal kas terlalu besar.";
   }
 
-  if (reason.length < 5) {
+  if ((type === "cash_in" || note) && note.length < 5) {
     fieldErrors.reason = "Catatan/alasan minimal 5 karakter.";
   }
 
@@ -219,7 +225,7 @@ async function recordCashMovement(
           referenceType: "manual",
           referenceId: null,
           reason,
-          category,
+          categoryLabel: category,
           createdBy: auth.user.id,
           createdAt: now,
         })

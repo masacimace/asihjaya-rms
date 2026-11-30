@@ -40,7 +40,12 @@ const closingFigures = buildClosingReportFigures({
     { method: "bank_transfer", provider: "Bank BCA", amount: "750000", metadata: {} },
     { method: "debit_card", provider: "manual", amount: "250000", metadata: { manualPaymentProfile: { name: "EDC BCA" } } },
   ],
-  cashOut: [{ category: "meal", amount: "75000" }, { category: "meal", amount: "5000" }],
+  cashOut: [
+    { category: "meal", amount: "75000" },
+    { category: null, categoryLabel: "  UANG   MAKAN ", amount: "5000" },
+    { category: null, categoryLabel: "Biaya transport operasional", amount: "20000" },
+    { category: null, categoryLabel: "biaya transport operasional", amount: "5000" },
+  ],
 });
 assert.deepEqual(closingFigures.sales, { amount: "5000000", grams: "15.106", missingWeight: 1 });
 assert.deepEqual(closingFigures.incoming, { amount: "2800000", grams: "6.140" });
@@ -53,7 +58,10 @@ assert.deepEqual(closingFigures.reweigh, {
   grams: "-0.020",
   items: [{ invoice: "INV-1", sku: "A", before: "5.000", after: "4.980", difference: "-0.020" }],
 });
-assert.deepEqual(closingFigures.expenses, [{ label: "Uang makan", amount: "80000" }]);
+assert.deepEqual(closingFigures.expenses, [
+  { label: "Biaya transport operasional", amount: "25000" },
+  { label: "Uang makan", amount: "80000" },
+]);
 
 function contains(source: string, value: string, label: string) {
   assert.ok(source.includes(value), `${label} belum ditemukan.`);
@@ -497,7 +505,7 @@ async function checkDatabase() {
 
   await db.insert(cashMovements).values({
     shiftId, type: "cash_out", amount: "5000", referenceType: "manual",
-    category: "security", reason: "Keamanan", createdBy: managerId,
+    categoryLabel: "Biaya transport operasional", reason: "Servis kendaraan outlet", createdBy: managerId,
   });
   await closeShiftWithReconciliation({
     auth, shiftId, actualCash: 420000, varianceReason: null, source: "pos.close_shift",
@@ -512,7 +520,8 @@ async function checkDatabase() {
   assert.equal(finalReport?.supersededAt, null);
   assert.equal(finalReport?.actualCash, "420000");
   assert.deepEqual(finalReport?.closingReport?.expenses, [
-    { label: "Keamanan", amount: "5000" }, { label: "Uang makan", amount: "75000" },
+    { label: "Biaya transport operasional", amount: "5000" },
+    { label: "Uang makan", amount: "75000" },
   ]);
 
   console.log(

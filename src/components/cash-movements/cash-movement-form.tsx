@@ -6,7 +6,7 @@ import { useActionState, useState } from "react";
 import { createAdminCashMovementAction } from "@/app/actions/cash-movements";
 import { FormSubmitButton } from "@/components/forms/form-submit-button";
 import {
-  cashMovementCategoryLabels,
+  CASH_MOVEMENT_CATEGORY_MAX_LENGTH,
   initialAdminCashMovementActionState,
   type AdminCashMovementActionState,
   type AdminCashMovementActiveShift,
@@ -77,7 +77,6 @@ export function CashMovementForm({
   const hasActiveShift = activeShifts.length > 0;
   const [direction, setDirection] = useState("cash_out");
   const [category, setCategory] = useState("");
-  const needsReason = direction === "cash_in" || !category || category === "other";
 
   return (
     <section className="overflow-hidden rounded-[1.75rem] border border-[var(--border)] bg-white shadow-sm shadow-neutral-950/[0.03]">
@@ -93,7 +92,7 @@ export function CashMovementForm({
             <h2 className="mt-1 text-lg font-semibold">Catat Kas Baru</h2>
             <p className="mt-1 text-sm leading-6 text-white/65">
               Masukkan kas masuk/keluar manual ke shift aktif outlet. Untuk
-              setoran ke brankas, gunakan tipe kas keluar dengan catatan setoran.
+              setoran ke brankas, pilih kas keluar dan isi kategori Setoran ke brankas.
             </p>
           </div>
         </div>
@@ -167,22 +166,31 @@ export function CashMovementForm({
           </label>
         </div>
 
-        {direction === "cash_out" ? <label className="block text-sm">
-          <span className="mb-2 block font-medium text-neutral-800">Kategori</span>
-          <select name="category" value={category} onChange={(event) => setCategory(event.target.value)}
-            disabled={!hasActiveShift} className={inputClassName}>
-            <option value="">Pilih kategori</option>
-            {Object.entries(cashMovementCategoryLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-          <FieldError message={state.fieldErrors?.category} />
-        </label> : null}
+        {direction === "cash_out" ? (
+          <label className="block text-sm">
+            <span className="mb-2 block font-medium text-neutral-800">Kategori</span>
+            <input
+              name="category"
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+              required
+              disabled={!hasActiveShift}
+              maxLength={CASH_MOVEMENT_CATEGORY_MAX_LENGTH}
+              placeholder="Contoh: Uang makan atau biaya parkir"
+              className={inputClassName}
+            />
+            <FieldError message={state.fieldErrors?.category} />
+          </label>
+        ) : null}
 
-        {needsReason ? <label className="block text-sm">
+        <label className="block text-sm">
           <span className="mb-2 block font-medium text-neutral-800">
-            Catatan / alasan
+            {direction === "cash_in" ? "Catatan / alasan" : "Catatan (opsional)"}
           </span>
           <textarea
             name="reason"
+            required={direction === "cash_in"}
+            minLength={5}
             rows={4}
             maxLength={500}
             disabled={!hasActiveShift}
@@ -190,7 +198,7 @@ export function CashMovementForm({
             placeholder="Contoh: Bayar uang kebersihan pasar / setoran kas ke brankas"
           />
           <FieldError message={state.fieldErrors?.reason} />
-        </label> : null}
+        </label>
 
         <FormSubmitButton
           pendingText="Mencatat kas..."

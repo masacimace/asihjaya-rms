@@ -18,17 +18,28 @@ export type AdminCashMovementRange = (typeof adminCashMovementRanges)[number];
 export type CashMovementType = Exclude<AdminCashMovementType, "all">;
 export type ManualCashMovementType = "cash_in" | "cash_out";
 
-export const cashMovementCategoryLabels = {
+export const CASH_MOVEMENT_CATEGORY_MAX_LENGTH = 80;
+
+const legacyCashMovementCategoryLabels = {
   meal: "Uang makan",
   security: "Keamanan",
   plating: "Sepuh",
   other: "Lainnya",
 } as const;
 
-export type CashMovementCategory = keyof typeof cashMovementCategoryLabels;
+export function normalizeCashMovementCategory(value: string): string {
+  return value.normalize("NFC").trim().replace(/\s+/g, " ");
+}
 
-export function isCashMovementCategory(value: unknown): value is CashMovementCategory {
-  return typeof value === "string" && Object.hasOwn(cashMovementCategoryLabels, value);
+export function getCashOutCategoryLabel(value: string | null, customLabel?: string | null): string {
+  const label = normalizeCashMovementCategory(customLabel ?? "");
+  if (label) return label;
+
+  const category = normalizeCashMovementCategory(value ?? "");
+  if (Object.hasOwn(legacyCashMovementCategoryLabels, category)) {
+    return legacyCashMovementCategoryLabels[category as keyof typeof legacyCashMovementCategoryLabels];
+  }
+  return category || "Kas keluar manual lainnya";
 }
 
 export type AdminCashMovementFilters = {

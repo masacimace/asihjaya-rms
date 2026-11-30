@@ -1978,8 +1978,8 @@ export const cashMovements = pgTable(
     referenceType: varchar("reference_type", { length: 80 }),
     referenceId: uuid("reference_id"),
     reason: text("reason"),
-    category: varchar("category", { length: 24 })
-      .$type<import("@/features/cash-movements/contracts").CashMovementCategory>(),
+    category: varchar("category", { length: 24 }),
+    categoryLabel: varchar("category_label", { length: 80 }),
     createdBy: uuid("created_by")
       .notNull()
       .references(() => users.id),

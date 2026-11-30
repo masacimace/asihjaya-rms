@@ -45,12 +45,16 @@ export async function loadClosingReportFigures(
         inArray(payments.method, ["bank_transfer", "debit_card", "credit_card", "trade_in"]),
         inArray(payments.status, ["paid", "partially_refunded", "refunded"]),
       )),
-    client.select({ category: cashMovements.category, amount: cashMovements.amount })
+    client.select({
+      category: cashMovements.category,
+      categoryLabel: cashMovements.categoryLabel,
+      amount: cashMovements.amount,
+    })
       .from(cashMovements).where(and(
         eq(cashMovements.shiftId, scope.shiftId),
         eq(cashMovements.type, "cash_out"),
         eq(cashMovements.referenceType, "manual"),
-      )),
+      )).orderBy(cashMovements.createdAt, cashMovements.id),
   ]);
 
   return buildClosingReportFigures({
