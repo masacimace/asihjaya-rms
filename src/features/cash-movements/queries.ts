@@ -34,10 +34,20 @@ import {
   type CashMovementType,
 } from "@/features/cash-movements/contracts";
 import type { AuthContext } from "@/lib/auth/session";
-import { TRADE_IN_PAYOUT_REFERENCE, TRADE_IN_PAYOUT_REVERSAL_REFERENCE } from "@/features/pos/trade-in";
-import { addBusinessDays, getStartOfBusinessDay } from "@/lib/time/business-time";
+import {
+  TRADE_IN_PAYOUT_REFERENCE,
+  TRADE_IN_PAYOUT_REVERSAL_REFERENCE,
+} from "@/features/pos/trade-in";
+import {
+  addBusinessDays,
+  getStartOfBusinessDay,
+} from "@/lib/time/business-time";
 
-const saleCashMovementReferences = ["sale", TRADE_IN_PAYOUT_REFERENCE, TRADE_IN_PAYOUT_REVERSAL_REFERENCE];
+const saleCashMovementReferences = [
+  "sale",
+  TRADE_IN_PAYOUT_REFERENCE,
+  TRADE_IN_PAYOUT_REVERSAL_REFERENCE,
+];
 
 function parseAmount(value: string | null | undefined) {
   if (!value) return 0;
@@ -47,10 +57,7 @@ function parseAmount(value: string | null | undefined) {
   return Number.isFinite(amount) ? amount : 0;
 }
 
-function getRangeBounds(
-  filters: AdminCashMovementFilters,
-  timeZone: string,
-) {
+function getRangeBounds(filters: AdminCashMovementFilters, timeZone: string) {
   if (filters.range === "all") {
     return {
       start: null,
@@ -84,7 +91,10 @@ function getRangeBounds(
   };
 }
 
-function getAccessibleOutletIds(auth: AuthContext, requestedOutletId: string | null) {
+function getAccessibleOutletIds(
+  auth: AuthContext,
+  requestedOutletId: string | null,
+) {
   const outletIds = auth.outlets.map((outlet) => outlet.id);
 
   if (!requestedOutletId) {
@@ -214,7 +224,6 @@ function createEmptyData(
   };
 }
 
-
 async function getCustomerDepositSummary({
   auth,
   outletIds,
@@ -235,11 +244,15 @@ async function getCustomerDepositSummary({
   const currentConditions: SQL[] = [...baseConditions];
 
   if (rangeBounds.start) {
-    currentConditions.push(gte(customerDepositLedger.occurredAt, rangeBounds.start));
+    currentConditions.push(
+      gte(customerDepositLedger.occurredAt, rangeBounds.start),
+    );
   }
 
   if (rangeBounds.end) {
-    currentConditions.push(lt(customerDepositLedger.occurredAt, rangeBounds.end));
+    currentConditions.push(
+      lt(customerDepositLedger.occurredAt, rangeBounds.end),
+    );
   }
 
   const openingBalancePromise = rangeBounds.start
@@ -297,11 +310,22 @@ async function getCustomerDepositSummary({
 export async function getQuickCashShifts(auth: AuthContext) {
   const outletIds = auth.outlets.map(({ id }) => id);
   if (!outletIds.length) return [];
-  return db.select({ id: shifts.id, outletName: outlets.name, registerName: registers.name })
+  return db
+    .select({
+      id: shifts.id,
+      outletName: outlets.name,
+      registerName: registers.name,
+    })
     .from(shifts)
     .innerJoin(outlets, eq(outlets.id, shifts.outletId))
     .innerJoin(registers, eq(registers.id, shifts.registerId))
-    .where(and(eq(shifts.status, "open"), eq(outlets.organizationId, auth.organization.id), inArray(shifts.outletId, outletIds)))
+    .where(
+      and(
+        eq(shifts.status, "open"),
+        eq(outlets.organizationId, auth.organization.id),
+        inArray(shifts.outletId, outletIds),
+      ),
+    )
     .orderBy(outlets.name, registers.name);
 }
 
@@ -351,77 +375,82 @@ export async function getAdminCashMovementListData(
           )
           .orderBy(desc(shifts.openedAt));
 
-  const [
-    totalRows,
-    summaryRows,
-    activeShiftRows,
-    customerDepositSummary,
-  ] = await Promise.all([
-    db
-      .select({ total: count() })
-      .from(cashMovements)
-      .innerJoin(shifts, eq(cashMovements.shiftId, shifts.id))
-      .innerJoin(outlets, eq(shifts.outletId, outlets.id))
-      .innerJoin(registers, eq(shifts.registerId, registers.id))
-      .innerJoin(users, eq(cashMovements.createdBy, users.id))
-      .leftJoin(
-        sales,
-        and(
-          eq(cashMovements.referenceId, sales.id),
-          inArray(cashMovements.referenceType, saleCashMovementReferences),
-        ),
-      )
-      .leftJoin(
-        buybacks,
-        and(
-          eq(cashMovements.referenceId, buybacks.id),
-          inArray(cashMovements.referenceType, ["buyback", "buyback_funding"]),
-        ),
-      )
-      .where(whereClause),
+  const [totalRows, summaryRows, activeShiftRows, customerDepositSummary] =
+    await Promise.all([
+      db
+        .select({ total: count() })
+        .from(cashMovements)
+        .innerJoin(shifts, eq(cashMovements.shiftId, shifts.id))
+        .innerJoin(outlets, eq(shifts.outletId, outlets.id))
+        .innerJoin(registers, eq(shifts.registerId, registers.id))
+        .innerJoin(users, eq(cashMovements.createdBy, users.id))
+        .leftJoin(
+          sales,
+          and(
+            eq(cashMovements.referenceId, sales.id),
+            inArray(cashMovements.referenceType, saleCashMovementReferences),
+          ),
+        )
+        .leftJoin(
+          buybacks,
+          and(
+            eq(cashMovements.referenceId, buybacks.id),
+            inArray(cashMovements.referenceType, [
+              "buyback",
+              "buyback_funding",
+            ]),
+          ),
+        )
+        .where(whereClause),
 
-    db
-      .select({
-        totalMovements: count(),
-        openingBalance: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'opening_balance' then ${cashMovements.amount}::numeric else 0 end), 0)`,
-        cashSales: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_sale' then ${cashMovements.amount}::numeric else 0 end), 0)`,
-        manualCashIn: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_in' and coalesce(${cashMovements.referenceType}, '') not in ('buyback_funding', ${TRADE_IN_PAYOUT_REVERSAL_REFERENCE}) then ${cashMovements.amount}::numeric else 0 end), 0)`,
-        manualCashOut: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_out' and coalesce(${cashMovements.referenceType}, '') not in ('customer_deposit_withdrawal', 'buyback', ${TRADE_IN_PAYOUT_REFERENCE}) then ${cashMovements.amount}::numeric else 0 end), 0)`,
-        buybackCashFunding: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_in' and ${cashMovements.referenceType} = 'buyback_funding' then ${cashMovements.amount}::numeric else 0 end), 0)`,
-        buybackCashPayouts: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_out' and ${cashMovements.referenceType} = 'buyback' then ${cashMovements.amount}::numeric else 0 end), 0)`,
-        tradeInCashPayouts: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_out' and ${cashMovements.referenceType} = ${TRADE_IN_PAYOUT_REFERENCE} then ${cashMovements.amount}::numeric else 0 end), 0)`,
-        tradeInCashPayoutReturns: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_in' and ${cashMovements.referenceType} = ${TRADE_IN_PAYOUT_REVERSAL_REFERENCE} then ${cashMovements.amount}::numeric else 0 end), 0)`,
-        cashRefunds: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_refund' then ${cashMovements.amount}::numeric else 0 end), 0)`,
-        customerDepositCashWithdrawals: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_out' and ${cashMovements.referenceType} = 'customer_deposit_withdrawal' then ${cashMovements.amount}::numeric else 0 end), 0)`,
-        closingAdjustments: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'closing_adjustment' then ${cashMovements.amount}::numeric else 0 end), 0)`,
-      })
-      .from(cashMovements)
-      .innerJoin(shifts, eq(cashMovements.shiftId, shifts.id))
-      .innerJoin(outlets, eq(shifts.outletId, outlets.id))
-      .innerJoin(registers, eq(shifts.registerId, registers.id))
-      .innerJoin(users, eq(cashMovements.createdBy, users.id))
-      .leftJoin(
-        sales,
-        and(
-          eq(cashMovements.referenceId, sales.id),
-          inArray(cashMovements.referenceType, saleCashMovementReferences),
-        ),
-      )
-      .leftJoin(
-        buybacks,
-        and(
-          eq(cashMovements.referenceId, buybacks.id),
-          inArray(cashMovements.referenceType, ["buyback", "buyback_funding"]),
-        ),
-      )
-      .where(whereClause),
+      db
+        .select({
+          totalMovements: count(),
+          openingBalance: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'opening_balance' then ${cashMovements.amount}::numeric else 0 end), 0)`,
+          cashSales: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_sale' then ${cashMovements.amount}::numeric else 0 end), 0)`,
+          manualCashIn: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_in' and coalesce(${cashMovements.referenceType}, '') not in ('buyback_funding', ${TRADE_IN_PAYOUT_REVERSAL_REFERENCE}) then ${cashMovements.amount}::numeric else 0 end), 0)`,
+          manualCashOut: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_out' and coalesce(${cashMovements.referenceType}, '') not in ('customer_deposit_withdrawal', 'buyback', ${TRADE_IN_PAYOUT_REFERENCE}) then ${cashMovements.amount}::numeric else 0 end), 0)`,
+          buybackCashFunding: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_in' and ${cashMovements.referenceType} = 'buyback_funding' then ${cashMovements.amount}::numeric else 0 end), 0)`,
+          buybackCashPayouts: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_out' and ${cashMovements.referenceType} = 'buyback' then ${cashMovements.amount}::numeric else 0 end), 0)`,
+          tradeInCashPayouts: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_out' and ${cashMovements.referenceType} = ${TRADE_IN_PAYOUT_REFERENCE} then ${cashMovements.amount}::numeric else 0 end), 0)`,
+          tradeInCashPayoutReturns: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_in' and ${cashMovements.referenceType} = ${TRADE_IN_PAYOUT_REVERSAL_REFERENCE} then ${cashMovements.amount}::numeric else 0 end), 0)`,
+          cashRefunds: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_refund' then ${cashMovements.amount}::numeric else 0 end), 0)`,
+          customerDepositCashWithdrawals: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'cash_out' and ${cashMovements.referenceType} = 'customer_deposit_withdrawal' then ${cashMovements.amount}::numeric else 0 end), 0)`,
+          closingAdjustments: sql<string>`coalesce(sum(case when ${cashMovements.type} = 'closing_adjustment' then ${cashMovements.amount}::numeric else 0 end), 0)`,
+        })
+        .from(cashMovements)
+        .innerJoin(shifts, eq(cashMovements.shiftId, shifts.id))
+        .innerJoin(outlets, eq(shifts.outletId, outlets.id))
+        .innerJoin(registers, eq(shifts.registerId, registers.id))
+        .innerJoin(users, eq(cashMovements.createdBy, users.id))
+        .leftJoin(
+          sales,
+          and(
+            eq(cashMovements.referenceId, sales.id),
+            inArray(cashMovements.referenceType, saleCashMovementReferences),
+          ),
+        )
+        .leftJoin(
+          buybacks,
+          and(
+            eq(cashMovements.referenceId, buybacks.id),
+            inArray(cashMovements.referenceType, [
+              "buyback",
+              "buyback_funding",
+            ]),
+          ),
+        )
+        .where(whereClause),
 
-    activeShiftRowsPromise,
-    getCustomerDepositSummary({ auth, outletIds, rangeBounds }),
-  ]);
+      activeShiftRowsPromise,
+      getCustomerDepositSummary({ auth, outletIds, rangeBounds }),
+    ]);
 
   const total = totalRows[0]?.total ?? 0;
-  const pageCount = Math.max(1, Math.ceil(total / ADMIN_CASH_MOVEMENTS_PAGE_SIZE));
+  const pageCount = Math.max(
+    1,
+    Math.ceil(total / ADMIN_CASH_MOVEMENTS_PAGE_SIZE),
+  );
   const page = Math.min(filters.page, pageCount);
   const offset = (page - 1) * ADMIN_CASH_MOVEMENTS_PAGE_SIZE;
 
@@ -479,7 +508,9 @@ export async function getAdminCashMovementListData(
   const buybackCashFunding = parseAmount(summaryRow?.buybackCashFunding);
   const buybackCashPayouts = parseAmount(summaryRow?.buybackCashPayouts);
   const tradeInCashPayouts = parseAmount(summaryRow?.tradeInCashPayouts);
-  const tradeInCashPayoutReturns = parseAmount(summaryRow?.tradeInCashPayoutReturns);
+  const tradeInCashPayoutReturns = parseAmount(
+    summaryRow?.tradeInCashPayoutReturns,
+  );
   const cashRefunds = parseAmount(summaryRow?.cashRefunds);
   const customerDepositCashWithdrawals = parseAmount(
     summaryRow?.customerDepositCashWithdrawals,
@@ -564,7 +595,6 @@ export async function getAdminCashMovementListData(
     periodLabel,
   };
 }
-
 
 export async function getAdminCashMovementExportRows(
   auth: AuthContext,
@@ -658,6 +688,8 @@ export async function getAdminCashMovementExportRows(
   }));
 }
 
-export function getCashMovementSignedAmount(row: Pick<AdminCashMovementRow, "type" | "amount">) {
+export function getCashMovementSignedAmount(
+  row: Pick<AdminCashMovementRow, "type" | "amount">,
+) {
   return getSignedMovementAmount(row.type, parseAmount(row.amount));
 }

@@ -7,7 +7,7 @@ Tukar Tambah adalah pelunasan penjualan menggunakan nominal barang tukaran. Harg
 1. Pilih pelanggan terdaftar dan masukkan barang baru ke CART.
 2. Buka pembayaran, pilih Tukar Tambah, dan masukkan nominal barang tukaran.
 3. Jika nilai barang lebih rendah dari sisa belanja, lunasi sisanya melalui Cash, EDC, atau Transfer. Jika lebih tinggi, POS menampilkan selisih yang dibayar tunai kepada pelanggan.
-4. Selesaikan transaksi setelah tagihan lunas. Kas shift harus cukup untuk membayar selisih tunai.
+4. Selesaikan transaksi setelah tagihan lunas. Jika saldo kas di sistem kurang, kasir tetap bisa menyelesaikan checkout dan mencatat tambahan uang fisik lewat Kas Masuk pada shift yang sama.
 
 Tukar Tambah tidak memerlukan preset akun atau terminal. Bagian untuk melunasi belanja dibatasi oleh sisa tagihan belanja setelah penggunaan saldo. Dana Titip baru dibayar melalui Cash, EDC, atau Transfer. Penerimaan dan pemrosesan fisik barang lama dilakukan secara manual.
 
@@ -25,7 +25,7 @@ Jika nilai Tukar Tambah Rp1.495.003 dan sisa belanja Rp1.149.500, pembayaran yan
 
 ## Kas, laporan, dan koreksi
 
-Pembayaran Cash menambah kas shift. Selisih Tukar Tambah yang dibayar tunai tercatat sebagai pengeluaran kas. Laporan Closing menampilkan nilai penuh barang tukaran pada barang masuk. Laporan pemasukan bank mencatat EDC dan Transfer.
+Pembayaran Cash menambah kas shift. Selisih Tukar Tambah yang dibayar tunai tercatat sebagai pengeluaran kas. Saldo kas menurut sistem dapat menjadi negatif sampai tambahan kas dicatat. Laporan Closing menampilkan nilai penuh barang tukaran pada barang masuk. Laporan pemasukan bank mencatat EDC dan Transfer.
 
 Void dan refund mencatat pembalikan per metode asli. Petugas harus menerima kembali selisih tunai dari pelanggan dan mengonfirmasinya sebelum mengoreksi transaksi. Sistem mencatat pengembalian itu sebagai pemasukan kas di shift register yang sedang aktif. Pengembalian fisik barang tukaran dilakukan secara manual.
 

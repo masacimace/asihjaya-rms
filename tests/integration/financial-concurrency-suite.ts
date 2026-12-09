@@ -1005,11 +1005,11 @@ test("trade-in payment keeps full receipt value, exposes portal breakdown and re
   assert.equal(refundedTradeIn.amount, "2000000");
 });
 
-test("cash surplus on Trade In is reported and only returned to the drawer after confirmation", async ({ organizationA: fixture }) => {
+test("cash surplus on Trade In is reported from a negative shift balance and reversed after confirmation", async ({ organizationA: fixture }) => {
   const totalAmount = 1_149_500;
   const tradeInValueAmount = 1_495_003;
   const cashPayout = 345_503;
-  const openingCash = 1_000_000;
+  const openingCash = 300_000;
   const sale = await createSale(fixture, { totalAmount });
   const itemId = fixture.itemIds[0]!;
 

@@ -2690,8 +2690,6 @@ export async function completePosCheckoutAction(
         .select({
           id: shifts.id,
           status: shifts.status,
-          openingCash: shifts.openingCash,
-          expectedCash: shifts.expectedCash,
         })
         .from(shifts)
         .where(
@@ -3065,13 +3063,6 @@ export async function completePosCheckoutAction(
       const cashPaidAmount = normalizedPayments
         .filter((payment) => payment.method === "cash")
         .reduce((total, payment) => total + payment.amount, 0);
-      const shiftCash = BigInt(activeShift.expectedCash ?? activeShift.openingCash);
-
-      if (tradeInCashPayoutAmount > 0 && BigInt(tradeInCashPayoutAmount) > shiftCash + BigInt(cashPaidAmount)) {
-        throw new CheckoutValidationError(
-          `Kas shift tidak cukup untuk membayar selisih Tukar Tambah ${formatServerCurrency(tradeInCashPayoutAmount)}.`,
-        );
-      }
 
       const invoiceNumber = generateInvoiceNumber({
         outletCode: primaryOutlet.code,
