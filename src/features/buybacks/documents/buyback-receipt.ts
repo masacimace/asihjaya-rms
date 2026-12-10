@@ -187,6 +187,7 @@ export async function getBuybackReceiptData({
         // ditampilkan lewat slot POTONGAN/GR saja agar tidak tercetak dua kali.
         discountAmount: "0",
         finalPriceAmount: item.finalAmount,
+        currentItemImageKey: item.itemImageKey,
         snapshot: {
           sku: readSnapshotString(snapshot, "sku") ?? item.currentSku,
           barcode:

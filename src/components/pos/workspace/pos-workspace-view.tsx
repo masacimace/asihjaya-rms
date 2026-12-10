@@ -7,6 +7,7 @@ import { PosCartContent } from "@/components/pos/workspace/pos-cart-content";
 import { PosCatalogPanel } from "@/components/pos/workspace/pos-catalog-panel";
 import { PosCheckoutSuccessContent } from "@/components/pos/workspace/pos-checkout-success-content";
 import { PosItemPricingDialog } from "@/components/pos/workspace/pos-item-pricing-dialog";
+import { PosItemPhotoDialog } from "@/components/pos/workspace/pos-item-photo-dialog";
 import { PosHoldCartDialog } from "@/components/pos/workspace/pos-hold-cart-dialog";
 import {
   PosMobileSidePanel,
@@ -30,6 +31,7 @@ type PosCatalogProps = Omit<
 type PosWorkspaceDialogs = {
   quickCustomer: ComponentProps<typeof PosQuickCustomerDialog> | null;
   itemPricing: ComponentProps<typeof PosItemPricingDialog> | null;
+  itemPhoto: ComponentProps<typeof PosItemPhotoDialog> | null;
   holdCart: ComponentProps<typeof PosHoldCartDialog> | null;
 };
 
@@ -88,6 +90,8 @@ export function PosWorkspaceView({
       {dialogs.itemPricing ? (
         <PosItemPricingDialog {...dialogs.itemPricing} />
       ) : null}
+
+      {dialogs.itemPhoto ? <PosItemPhotoDialog {...dialogs.itemPhoto} /> : null}
 
       {dialogs.holdCart ? <PosHoldCartDialog {...dialogs.holdCart} /> : null}
 

@@ -102,6 +102,7 @@ export type ReceiptCertificateData = {
     discountAmount: string;
     finalPriceAmount: string;
     snapshot: SaleItemSnapshot;
+    currentItemImageKey?: string | null;
   }>;
   payments: Array<{
     method: string;
@@ -331,6 +332,7 @@ export async function getReceiptCertificateData({
         listPriceAmount: item.listPriceAmount,
         discountAmount: item.discountAmount,
         finalPriceAmount: item.finalPriceAmount,
+        currentItemImageKey: item.itemImageKey,
         snapshot: {
           ...snapshot,
           itemDisplayName: snapshot.itemDisplayName ?? item.itemDisplayName,

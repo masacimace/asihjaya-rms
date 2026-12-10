@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -35,7 +35,12 @@ import {
 } from "@/features/pricing/metal-price-rates";
 import { getClientIp } from "@/lib/http/client-ip";
 import { requireAnyPermission, requirePermission } from "@/lib/auth/session";
-import { deleteImageFile, storeImageFile } from "@/lib/storage/image-storage";
+import {
+  deleteImageFile,
+  imageKeyBelongsToOrganization,
+  isImageFileReadable,
+  storeImageFile,
+} from "@/lib/storage/image-storage";
 import { validateImageFile } from "@/lib/storage/image-validation";
 
 const DECIMAL_PATTERN = /^\d{1,9}(?:[.,]\d{1,3})?$/;
@@ -881,9 +886,12 @@ export async function updateProductItemAction(
             eq(productItems.organizationId, auth.organization.id),
             eq(productItems.isActive, true),
             eq(productItems.availability, existing.availability),
+            existing.imageKey === null
+              ? isNull(productItems.imageKey)
+              : eq(productItems.imageKey, existing.imageKey),
           ),
         ).returning({id:productItems.id});
-      if (!updated.length) throw new Error("Status item berubah. Muat ulang halaman sebelum mengedit.");
+      if (!updated.length) throw new Error("Status atau foto item berubah. Muat ulang halaman sebelum mengedit.");
 
       if (isActivation && finalOutlet) {
         await transaction.insert(inventoryMovements).values({
@@ -974,6 +982,124 @@ export async function updateProductItemAction(
       ? "Produk fisik berhasil dijadikan Tersedia."
       : "Perubahan produk fisik berhasil disimpan.",
   );
+}
+
+export async function repairPosProductItemPhotoAction(
+  itemId: string,
+  formData: FormData,
+): Promise<
+  | { status: "success"; imageKey: string }
+  | { status: "error"; message: string }
+> {
+  const auth = await requirePermission("sales.create");
+  if (!auth.permissionCodes.includes("pos.access")) {
+    return { status: "error", message: "Akses POS diperlukan untuk menyimpan foto." };
+  }
+
+  const outlet = auth.outlets.find((outlet) => outlet.isPrimary) ?? auth.outlets[0];
+  if (!outlet || !isUuid(itemId)) {
+    return { status: "error", message: "Item fisik tidak ditemukan di outlet POS." };
+  }
+
+  const image = readImage(formData);
+  if (!image) {
+    return { status: "error", message: "Ambil atau pilih foto terlebih dahulu." };
+  }
+  const validation = validateImageFile(image);
+  if (!validation.valid) {
+    return { status: "error", message: validation.message };
+  }
+
+  const organizationId = auth.organization.id;
+  const eligibleItem = and(
+    eq(productItems.id, itemId),
+    eq(productItems.organizationId, organizationId),
+    eq(productItems.currentOutletId, outlet.id),
+    eq(productItems.locationState, "outlet"),
+    eq(productItems.isActive, true),
+    eq(productItems.availability, "available"),
+    inArray(productItems.condition, ["good", "used"]),
+  );
+  let newImageKey: string | null = null;
+
+  try {
+    const [item] = await db
+      .select({
+        imageKey: productItems.imageKey,
+        productMasterId: productItems.productMasterId,
+        sku: productItems.sku,
+      })
+      .from(productItems)
+      .where(eligibleItem)
+      .limit(1);
+
+    if (!item) {
+      return { status: "error", message: "Item fisik tidak tersedia di outlet POS." };
+    }
+
+    const currentImageKey = item.imageKey?.trim();
+    if (
+      currentImageKey &&
+      imageKeyBelongsToOrganization(currentImageKey, organizationId) &&
+      await isImageFileReadable(currentImageKey)
+    ) {
+      return { status: "success", imageKey: currentImageKey };
+    }
+
+    const requestMetadata = await getRequestMetadata();
+    const imageKey = await storeImageFile({
+      file: image,
+      organizationId,
+      entityType: "items",
+      entityId: itemId,
+    });
+    newImageKey = imageKey;
+
+    const saved = await db.transaction(async (transaction) => {
+      const [updated] = await transaction
+        .update(productItems)
+        .set({ imageKey, updatedAt: new Date() })
+        .where(and(
+          eligibleItem,
+          item.imageKey === null
+            ? isNull(productItems.imageKey)
+            : eq(productItems.imageKey, item.imageKey),
+        ))
+        .returning({ id: productItems.id });
+
+      if (!updated) return false;
+
+      await transaction.insert(auditLogs).values({
+        organizationId,
+        outletId: outlet.id,
+        actorUserId: auth.user.id,
+        action: "product_item.update",
+        entityType: "product_item",
+        entityId: itemId,
+        beforeData: { imageKey: item.imageKey },
+        afterData: { imageKey, sku: item.sku, source: "pos_quick_photo" },
+        ...requestMetadata,
+      });
+      return true;
+    });
+
+    if (!saved) {
+      await deleteImageFile(newImageKey);
+      return { status: "error", message: "Foto atau status item berubah. Silakan coba lagi." };
+    }
+
+    newImageKey = null;
+    revalidatePath("/admin/inventaris");
+    revalidatePath(`/admin/inventaris/item/${itemId}`);
+    revalidatePath(`/admin/inventaris/item/${itemId}/edit`);
+    revalidatePath(`/admin/produk/${item.productMasterId}`);
+
+    return { status: "success", imageKey };
+  } catch (error) {
+    await deleteImageFile(newImageKey);
+    console.error("Gagal menyimpan foto cepat POS:", error);
+    return { status: "error", message: "Foto item gagal disimpan. Silakan coba lagi." };
+  }
 }
 
 export async function archiveProductItemAction(

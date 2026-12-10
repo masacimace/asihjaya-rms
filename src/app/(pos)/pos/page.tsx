@@ -23,6 +23,7 @@ export default async function PosPage() {
       {...initialData}
       canManageShifts={auth.permissionCodes.includes("shifts.manage")}
       canContinueShift={auth.permissionCodes.includes("shifts.manage")}
+      canTakeItemPhoto={auth.permissionCodes.includes("sales.create")}
     />
   );
 }

@@ -4,6 +4,10 @@ import localFont from "next/font/local";
 
 import type { ReceiptCertificateData } from "./receipt-certificate";
 import {
+  getReceiptItemPhotoKeys,
+  LOAD_RECEIPT_PRODUCT_PHOTOS,
+} from "./receipt-certificate-photos";
+import {
   RECEIPT_CERTIFICATE_RENDER_MODE_FULL_DESIGN,
   RECEIPT_CERTIFICATE_RENDER_MODE_PREPRINTED_OVERLAY,
   RECEIPT_CERTIFICATE_RENDER_MODE_FULL_DESIGN_FRONT_ONLY,
@@ -475,6 +479,10 @@ const styles = String.raw`
     height: 100%;
     object-fit: cover;
     object-position: center;
+  }
+
+  [data-aj-receipt-stage] .aj-receipt-front-design .aj-thumb > [hidden] {
+    display: none !important;
   }
 
   .aj-thumb-fallback {
@@ -1233,14 +1241,6 @@ function getItemName(item: ReceiptCertificateData["items"][number]) {
   );
 }
 
-function getThumbnailLabel(item: ReceiptCertificateData["items"][number]) {
-  return item.snapshot.categoryName ?? "Produk";
-}
-
-function getProductImageKey(item: ReceiptCertificateData["items"][number]) {
-  return item.snapshot.imageKey ?? item.snapshot.productImageKey ?? null;
-}
-
 function getMediaImageUrl(imageKey: string) {
   const normalizedKey = imageKey
     .split("/")
@@ -1264,20 +1264,20 @@ function ProductThumbnail({
     );
   }
 
-  const imageKey = getProductImageKey(item);
-
-  if (!imageKey) {
-    return (
-      <div className="aj-thumb aj-thumb-fallback aj-dynamic-print">
-        {getThumbnailLabel(item)}
-      </div>
-    );
-  }
+  const photoSources = getReceiptItemPhotoKeys(item).map(getMediaImageUrl);
 
   return (
     <div className="aj-thumb aj-dynamic-print">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={getMediaImageUrl(imageKey)} alt={getItemName(item)} />
+      {photoSources.length ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          data-aj-receipt-product-photo={JSON.stringify(photoSources)}
+          alt={getItemName(item)}
+          hidden
+          suppressHydrationWarning
+        />
+      ) : null}
+      <span className="aj-thumb-fallback" suppressHydrationWarning>Foto belum tersedia</span>
     </div>
   );
 }
@@ -1986,6 +1986,9 @@ export function ReceiptCertificateHtmlDocument({
           </article>
         ) : null}
       </div>
+      {renderMode !== RECEIPT_CERTIFICATE_RENDER_MODE_VENDOR_STATIC_ARTWORK ? (
+        <script dangerouslySetInnerHTML={{ __html: LOAD_RECEIPT_PRODUCT_PHOTOS }} />
+      ) : null}
     </div>
   );
 }

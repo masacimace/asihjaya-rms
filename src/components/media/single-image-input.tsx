@@ -1,7 +1,7 @@
 "use client";
 
 import { Camera, ImagePlus, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { CameraCaptureModal } from "@/components/media/camera-capture-modal";
 
@@ -19,6 +19,7 @@ export function SingleImageInput({
   description,
   required = false,
   disabled = false,
+  autoOpenCamera = false,
   onStateChange,
 }: {
   name?: string;
@@ -27,13 +28,20 @@ export function SingleImageInput({
   description?: string;
   required?: boolean;
   disabled?: boolean;
+  autoOpenCamera?: boolean;
   onStateChange?: (state: SingleImageInputState) => void;
 }) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(initialImageUrl);
   const [removeExisting, setRemoveExisting] = useState(false);
   const generatedPreviewRef = useRef<string | null>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
-  const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const [isCameraOpen, setIsCameraOpen] = useState(autoOpenCamera);
+
+  useEffect(() => () => {
+    if (generatedPreviewRef.current) {
+      URL.revokeObjectURL(generatedPreviewRef.current);
+    }
+  }, []);
 
   function revokeGeneratedPreview() {
     if (generatedPreviewRef.current) {

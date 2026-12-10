@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { type NextRequest } from "next/server";
 
 import { getReceiptCertificateData } from "@/features/sales/documents/receipt-certificate";
+import { collectReceiptMediaKeys } from "@/features/sales/documents/receipt-certificate-photos";
 import {
   getConfiguredReceiptDocumentProfileId,
   isReceiptDocumentProfileId,
@@ -37,22 +38,6 @@ const UUID_PATTERN =
 
 function sanitizeFilename(value: string) {
   return value.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 120);
-}
-
-function collectReceiptMediaKeys(
-  documentData: NonNullable<
-    Awaited<ReturnType<typeof getReceiptCertificateData>>
-  >,
-) {
-  return Array.from(
-    new Set(
-      documentData.items.flatMap((item) =>
-        [item.snapshot.imageKey, item.snapshot.productImageKey].filter(
-          (value): value is string => Boolean(value),
-        ),
-      ),
-    ),
-  );
 }
 
 export async function GET(request: NextRequest, context: RouteContext) {

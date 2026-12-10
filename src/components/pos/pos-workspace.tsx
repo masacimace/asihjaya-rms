@@ -71,6 +71,7 @@ type PosWorkspaceProps = {
   context: PosOperationalContext;
   canManageShifts: boolean;
   canContinueShift: boolean;
+  canTakeItemPhoto: boolean;
 };
 
 export function PosWorkspace({
@@ -82,12 +83,17 @@ export function PosWorkspace({
   context,
   canManageShifts,
   canContinueShift,
+  canTakeItemPhoto,
 }: PosWorkspaceProps) {
   const router = useRouter();
   const playCheckoutSuccessSound = usePosCheckoutSound();
   const [activeCategoryId, setActiveCategoryId] = useState("all");
   const [isCategoryPickerOpen, setIsCategoryPickerOpen] = useState(false);
   const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
+  const [photoTarget, setPhotoTarget] = useState<PosAvailableItem | null>(null);
+  const [updatedPhotos, setUpdatedPhotos] = useState<
+    Record<string, { previousKey: string | null; imageKey: string }>
+  >({});
   const {
     cartItems,
     setCartItems,
@@ -729,6 +735,22 @@ export function PosWorkspace({
 
   const workspaceViewProps = {
     dialogs: {
+      itemPhoto: photoTarget
+        ? {
+            item: photoTarget,
+            onClose: () => setPhotoTarget(null),
+            onSaved: (imageKey) => {
+              setUpdatedPhotos((photos) => ({
+                ...photos,
+                [photoTarget.id]: { previousKey: photoTarget.imageKey, imageKey },
+              }));
+              setCartItems((items) => items.map((item) =>
+                item.id === photoTarget.id ? { ...item, imageKey } : item,
+              ));
+              setPhotoTarget(null);
+            },
+          }
+        : null,
       quickCustomer: isQuickCustomerDialogOpen
         ? {
             form: quickCustomerForm,
@@ -766,7 +788,12 @@ export function PosWorkspace({
     },
     catalog: {
       categories,
-      items: catalogItems,
+      items: catalogItems.map((item) => {
+        const photo = updatedPhotos[item.id];
+        return photo && photo.previousKey === item.imageKey
+          ? { ...item, imageKey: photo.imageKey }
+          : item;
+      }),
       cartItemIds,
       activeCategoryId,
       isCategoryPickerOpen,
@@ -780,6 +807,7 @@ export function PosWorkspace({
       onSearchQueryChange: setSearchQuery,
       onOpenScanner: () => setIsScannerOpen(true),
       onAddItem: openItemPricing,
+      onTakePhoto: canTakeItemPhoto ? setPhotoTarget : undefined,
       onLoadMore: loadMoreCatalogItems,
     },
     shifts: {
@@ -816,6 +844,7 @@ export function PosWorkspace({
         onSelectCustomer: selectCustomer,
         onClearCustomer: clearSelectedCustomer,
         onEditItemPricing: editItemPricing,
+        onTakePhoto: canTakeItemPhoto ? setPhotoTarget : undefined,
         onRemoveItem: removeItemFromCart,
         onClearCart: clearCart,
         onContinueToPayment: continueToPayment,

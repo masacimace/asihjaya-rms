@@ -13,7 +13,7 @@ import {
 
 import { PosItemImage } from "@/components/pos/workspace/pos-item-image";
 import { formatPosItemDecimal } from "@/features/pos/catalog-state";
-import type { PosCartItem, PosCustomerOption } from "@/features/pos/contracts";
+import type { PosAvailableItem, PosCartItem, PosCustomerOption } from "@/features/pos/contracts";
 import {
   getCustomerCode,
   getCustomerContactLabel,
@@ -46,6 +46,7 @@ export type PosCartContentProps = {
   onSelectCustomer: (customer: PosCustomerOption) => void;
   onClearCustomer: () => void;
   onEditItemPricing: (item: PosCartItem) => void;
+  onTakePhoto?: (item: PosAvailableItem) => void;
   onRemoveItem: (itemId: string) => void;
   onClearCart: () => void;
   onContinueToPayment: () => void;
@@ -79,6 +80,7 @@ export function PosCartContent({
   onSelectCustomer,
   onClearCustomer,
   onEditItemPricing,
+  onTakePhoto,
   onRemoveItem,
   onClearCart,
   onContinueToPayment,
@@ -107,6 +109,8 @@ export function PosCartContent({
                     alt={`${item.productName} ${item.sku}`}
                     className="size-14 rounded-xl"
                     iconClassName="size-7"
+                    onTakePhoto={onTakePhoto}
+                    compactPhotoButton
                   />
                   <span className="absolute -left-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-[var(--accent)] text-[10px] font-semibold text-white">
                     {index + 1}

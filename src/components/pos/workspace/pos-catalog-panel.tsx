@@ -44,6 +44,7 @@ type PosCatalogPanelProps = {
   onSearchQueryChange: (value: string) => void;
   onOpenScanner: () => void;
   onAddItem: (item: PosAvailableItem) => void;
+  onTakePhoto?: (item: PosAvailableItem) => void;
   onLoadMore: () => void;
 };
 
@@ -64,6 +65,7 @@ export function PosCatalogPanel({
   onSearchQueryChange,
   onOpenScanner,
   onAddItem,
+  onTakePhoto,
   onLoadMore,
 }: PosCatalogPanelProps) {
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -495,6 +497,7 @@ export function PosCatalogPanel({
                     className="aspect-[5/4] w-full sm:aspect-[4/3]"
                     iconClassName="size-14 sm:size-16"
                     showCatalogBadge
+                    onTakePhoto={onTakePhoto}
                   />
 
                   <span

@@ -1,6 +1,6 @@
 "use client";
 
-import { Gem } from "lucide-react";
+import { Camera, Gem } from "lucide-react";
 import { useState } from "react";
 
 import { ImageLightbox } from "@/components/media/image-lightbox";
@@ -17,6 +17,8 @@ type PosItemImageProps = {
   className?: string;
   iconClassName?: string;
   showCatalogBadge?: boolean;
+  onTakePhoto?: (item: PosAvailableItem) => void;
+  compactPhotoButton?: boolean;
 };
 
 export function PosItemImage({
@@ -25,10 +27,12 @@ export function PosItemImage({
   className,
   iconClassName,
   showCatalogBadge = false,
+  onTakePhoto,
+  compactPhotoButton = false,
 }: PosItemImageProps) {
-  const [hasImageError, setHasImageError] = useState(false);
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   const imageUrl = getPosItemImageUrl(item);
-  const shouldShowImage = Boolean(imageUrl) && !hasImageError;
+  const shouldShowImage = Boolean(imageUrl) && imageUrl !== failedImageUrl;
   const usesCatalogPhoto = false;
 
   if (!shouldShowImage || !imageUrl) {
@@ -41,13 +45,29 @@ export function PosItemImage({
         )}
       >
         <div className="grid size-full place-items-center">
-          <Gem
-            className={cn(
-              "text-[var(--accent)] transition-transform group-hover:scale-105",
-              iconClassName,
-            )}
-            strokeWidth={1.25}
-          />
+          {onTakePhoto ? (
+            <button
+              type="button"
+              aria-label={`Ambil foto ${item.productName} (${item.sku})`}
+              title="Ambil Foto"
+              onClick={() => onTakePhoto(item)}
+              className={cn(
+                "inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-xl bg-white px-2.5 text-xs font-semibold text-[var(--accent)] shadow-sm hover:bg-[var(--accent-soft)]",
+                compactPhotoButton && "px-0",
+              )}
+            >
+              <Camera className={compactPhotoButton ? "size-5" : "size-4"} aria-hidden="true" />
+              {compactPhotoButton ? null : "Ambil Foto"}
+            </button>
+          ) : (
+            <Gem
+              className={cn(
+                "text-[var(--accent)] transition-transform group-hover:scale-105",
+                iconClassName,
+              )}
+              strokeWidth={1.25}
+            />
+          )}
         </div>
       </div>
     );
@@ -67,7 +87,7 @@ export function PosItemImage({
         alt={alt}
         loading="lazy"
         decoding="async"
-        onError={() => setHasImageError(true)}
+        onError={() => setFailedImageUrl(imageUrl)}
         className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
       />
 

@@ -282,6 +282,29 @@ export async function readImageFile(imageKey: string): Promise<Buffer> {
   );
 }
 
+export async function isImageFileReadable(imageKey: string): Promise<boolean> {
+  let image: Buffer;
+  try {
+    image = await readImageFile(imageKey);
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.name === "NoSuchKey" ||
+        ("code" in error && (error.code === "ENOENT" || error.code === "ENOTDIR")))
+    ) {
+      return false;
+    }
+    throw error;
+  }
+
+  try {
+    await sharp(image, { failOn: "error", limitInputPixels: 40_000_000 }).stats();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function deleteImageFileStrict(
   imageKey: string | null,
 ): Promise<void> {

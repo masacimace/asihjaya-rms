@@ -513,6 +513,12 @@ async function withRenderPage<T>(
     deviceScaleFactor: 1,
   });
   try {
+    await page.route("https://receipt-assets.test/media/**", (route) => {
+      if (new URL(route.request().url()).pathname === "/media/unreadable-photo.webp") {
+        return route.fulfill({ contentType: "image/webp", body: "invalid photo data" });
+      }
+      return route.fulfill({ status: 404 });
+    });
     await page.route("https://receipt-assets.test/logo/**", async (route) => {
       const pathname = new URL(route.request().url()).pathname;
       assert.match(pathname, /^\/logo\/[a-zA-Z0-9/_.-]+\.(png|svg)$/);
@@ -576,9 +582,9 @@ async function checkPrintReadiness(browser: Browser) {
     await readiness;
     assert.equal(ready, true, "Unrelated background requests must not delay PDF readiness.");
     releaseBackground();
-    await page.setContent('<div data-aj-receipt-stage="true"><img src="data:image/png;base64,broken"></div>');
+    await page.setContent('<div data-aj-receipt-stage="true"><img alt="QR nota" src="data:image/png;base64,broken"></div>');
     await assert.rejects(waitForReceiptPrintReady(page), /decode|decoded|EncodingError/i,
-      "An unreadable photo/QR must fail instead of silently printing incomplete media.");
+      "An unreadable QR must still fail before printing.");
     await page.setContent('<div data-aj-receipt-stage="true" style="font-family:BrokenFont">Nota</div><style>@font-face {font-family:BrokenFont;src:url(data:font/ttf;base64,broken)}</style>');
     await assert.rejects(waitForReceiptPrintReady(page), /Font nota gagal/);
     await page.setContent("<p>Halaman error</p>");
@@ -674,6 +680,9 @@ async function checkProductPhotos(
   for (const [index, item] of data.items.entries()) {
     item.snapshot.imageKey = `receipt-photo-${index}.svg`;
   }
+  data.items[0]!.currentItemImageKey = "receipt-photo-2.svg";
+  data.items[1]!.snapshot.imageKey = "missing.svg";
+  data.items[1]!.currentItemImageKey = "receipt-photo-1.svg";
   const cases = [
     [RECEIPT_DOCUMENT_PROFILE_A4_LANDSCAPE_V1, RECEIPT_CERTIFICATE_RENDER_MODE_FULL_DESIGN],
     [RECEIPT_DOCUMENT_PROFILE_A5_LANDSCAPE_V1, RECEIPT_CERTIFICATE_RENDER_MODE_FULL_DESIGN],
@@ -690,7 +699,7 @@ async function checkProductPhotos(
       await page.route("https://receipt-photo.test/**", async (route) => {
         const match = /\/media\/receipt-photo-(\d)\.svg$/.exec(route.request().url());
         const size = match ? dimensions[Number(match[1])] : undefined;
-        if (!size) return route.abort();
+        if (!size) return route.fulfill({ status: 404 });
         const [width, height] = size;
         await route.fulfill({
           contentType: "image/svg+xml",
@@ -703,6 +712,7 @@ async function checkProductPhotos(
       await page.setContent(html, { waitUntil: "load" });
       const photos = page.locator(`${FRONT_SELECTOR} .aj-thumb img`);
       assert.equal(await photos.count(), dimensions.length);
+      await page.waitForFunction(`document.querySelectorAll('.aj-thumb img[hidden]').length === 0`);
       if (KEEP_OUTPUT) {
         await firstFrontPage(page).locator(".aj-products-card").screenshot({
           path: path.join(outputDir, `${documentProfileId}-${renderMode}-photo.png`),
@@ -753,6 +763,25 @@ async function checkProductPhotos(
       await page.close();
     }
   }
+}
+
+async function checkMissingProductPhotos(browser: Browser, Component: RenderComponent) {
+  const data = structuredClone(receiptCertificateSampleData);
+  data.items[0]!.snapshot.imageKey = "missing-photo.webp";
+  data.items[0]!.currentItemImageKey = "unreadable-photo.webp";
+  await withRenderPage(
+    browser,
+    Component,
+    RECEIPT_DOCUMENT_PROFILE_A5_LANDSCAPE_V1,
+    RECEIPT_CERTIFICATE_RENDER_MODE_PREPRINTED_OVERLAY,
+    data,
+    async (page) => {
+      assert.equal(await page.locator(`${FRONT_SELECTOR} .aj-thumb-fallback:visible`).count(), data.items.length);
+      assert.equal(await page.locator(`${FRONT_SELECTOR} .aj-thumb img:visible`).count(), 0);
+      assert.equal(await page.locator(".aj-qr-box img:visible").count(), data.items.length);
+      assert.ok((await page.pdf({ preferCSSPageSize: true })).subarray(0, 5).equals(Buffer.from("%PDF-")));
+    },
+  );
 }
 
 async function renderPdfAndCheck(
@@ -1041,6 +1070,7 @@ async function main() {
     await checkSingleItemOverlay(browser, ReceiptCertificateHtmlDocument);
     await checkHeaderMetadataOverlay(browser, ReceiptCertificateHtmlDocument);
     await checkProductPhotos(browser, ReceiptCertificateHtmlDocument, outputDir);
+    await checkMissingProductPhotos(browser, ReceiptCertificateHtmlDocument);
     await checkLaborSummary(browser, ReceiptCertificateHtmlDocument, outputDir);
 
     console.log("PASS: Sale/Buyback Kadar uses product purity, including decimals and missing snapshots, across receipt modes.");
@@ -1048,7 +1078,7 @@ async function main() {
     console.log("PASS: Ongkos appears below the category only for items with positive historical labor, without changing prices or totals.");
     console.log("PASS: HARGA and Harga Item use each item's base price in every mode; payment totals cover the full transaction, discounts, fees and customer deposits.");
     console.log("PASS: PDF A4/A5 landscape & mode page counts.");
-    console.log("PASS: Print readiness waits for photos, QR and fonts without network-idle delay; broken assets fail before PDF.");
+    console.log("PASS: Missing product photos show a placeholder, recovered photos load, and the PDF still requires a valid QR and fonts.");
     console.log("PASS: A5 overlay exactly 4 payment rows; discount/multi-item unchanged in full_design.");
     console.log("PASS: Vendor label/overlay nominal alignment and TOTAL ITEM collision guard.");
     console.log("PASS: QR/photo vendor slot geometry, QR quiet zone, and A5 hardware payload contract.");
