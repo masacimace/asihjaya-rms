@@ -28,13 +28,9 @@ export default async function LoginPage() {
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
-      >
-        <div className="absolute -left-32 -top-32 size-96 rounded-full bg-[var(--accent-soft)] blur-3xl" />
+      ></div>
 
-        <div className="absolute -bottom-40 -right-32 size-[420px] rounded-full bg-amber-50 blur-3xl" />
-      </div>
-
-      <section className="relative z-10 my-auto w-full max-w-md rounded-3xl border border-[var(--border)] bg-white p-6 shadow-[0_24px_80px_rgba(0,0,0,0.08)] sm:p-8">
+      <section className="relative z-10 my-auto w-full max-w-md rounded-3xl border border-[var(--border)] bg-white p-6 sm:p-8">
         <div className="mr-2.5 mb-8 p-2 flex justify-center">
           <div className="inline-flex items-center justify-center gap-2">
             <Image
