@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 export function BackgroundVideoPlayer({
   src,
@@ -9,31 +9,17 @@ export function BackgroundVideoPlayer({
   src: string;
   opacity: number;
 }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const syncVideo = () => {
-      if (reducedMotion.matches) {
-        video.removeAttribute("src");
-        video.load();
-      } else {
-        video.src = src;
-      }
-    };
-
-    syncVideo();
-    reducedMotion.addEventListener("change", syncVideo);
-    return () => reducedMotion.removeEventListener("change", syncVideo);
-  }, [src]);
 
   return (
     <video
-      ref={videoRef}
+      src={src}
+      ref={(video) => {
+        // Autoplay can start before React attaches the playing handler.
+        if (video && !video.paused && video.readyState >= video.HAVE_CURRENT_DATA) {
+          setPlaying(true);
+        }
+      }}
       autoPlay
       muted
       loop
@@ -43,7 +29,7 @@ export function BackgroundVideoPlayer({
       onPlaying={() => setPlaying(true)}
       onEmptied={() => setPlaying(false)}
       onError={() => setPlaying(false)}
-      className="size-full object-cover transition-opacity duration-500 motion-reduce:hidden"
+      className="size-full object-cover transition-opacity duration-500"
       style={{ opacity: playing ? opacity : 0 }}
     />
   );

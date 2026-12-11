@@ -62,9 +62,9 @@ assertIncludes(
   "Dekorasi login harus dipotong pada layer terpisah agar tidak menambah area scroll.",
 );
 assertIncludes(
-  loginPage,
-  "flex-col items-center bg-white",
-  "Halaman login harus mempertahankan latar putih saat video tidak tersedia.",
+  readSource("src/app/globals.css"),
+  "background: var(--background);",
+  "Halaman login harus memiliki warna latar bawaan saat video tidak tersedia.",
 );
 assertIncludes(
   loginPage,
@@ -74,11 +74,14 @@ assertIncludes(
 for (const attribute of ["autoPlay", "muted", "loop", "playsInline", "object-cover"]) {
   assertIncludes(loginVideo, attribute, `Video latar login memerlukan ${attribute}.`);
 }
-assertIncludes(
-  loginVideo,
-  "prefers-reduced-motion",
-  "Video latar login harus mengikuti preferensi pengurangan gerakan.",
-);
+assertIncludes(loginVideo, "src={src}", "Sumber video harus terpasang sejak awal.");
+for (const rule of ["prefers-reduced-motion", "motion-reduce:", "motion-safe:"]) {
+  assertExcludes(
+    loginVideo,
+    rule,
+    "Preferensi gerakan perangkat tidak boleh menyembunyikan video latar.",
+  );
+}
 assertIncludes(
   loginPage,
   "env(safe-area-inset-top)",
