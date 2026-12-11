@@ -576,8 +576,10 @@ function matchesSearch(
 }
 
 export function PublicHistoryPortal({
+  background,
   data,
 }: {
+  background: ReactNode;
   data: ValidPublicHistoryData;
 }) {
   const [filter, setFilter] = useState<HistoryFilter>("all");
@@ -654,18 +656,7 @@ export function PublicHistoryPortal({
   return (
     <>
       <main className="relative isolate min-h-screen overflow-x-hidden text-slate-950">
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 -z-30 bg-[url('/customer-history/background-mobile.webp')] bg-cover bg-center bg-no-repeat lg:bg-[url('/customer-history/background-desktop.webp')]"
-        />
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 -z-20 bg-[linear-gradient(180deg,rgba(255,250,242,.13),rgba(245,235,220,.28)_42%,rgba(232,219,198,.44))] lg:bg-[linear-gradient(90deg,rgba(255,252,247,.14),rgba(255,248,238,.22)_48%,rgba(229,211,188,.18))]"
-        />
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 -z-10 bg-white/5 backdrop-saturate-150"
-        />
+        {background}
 
         <div className="mx-auto w-[calc(100%_-_36px)] max-w-[360px] pb-6 pt-4 sm:w-full sm:max-w-6xl sm:px-5 sm:pb-10 sm:pt-7 lg:px-6 lg:pt-9">
           <header className="flex items-center justify-between gap-[10px] px-0 sm:gap-4 sm:px-2">
@@ -712,7 +703,7 @@ export function PublicHistoryPortal({
                   Lebih dari sekedar perhiasan, ini bagian dari ceritamu.
                 </p>
               </div>
-              <div className="absolute bottom-5 right-5 hidden text-right text-[12px] font-medium tracking-wide text-white/90 drop-shadow-md sm:block lg:bottom-8 lg:right-8">
+              <div className="absolute bottom-5 right-5 hidden text-right text-[12px] font-medium tracking-wide text-[#68431b] sm:block lg:bottom-8 lg:right-8">
                 <Sparkles className="ml-auto mb-2 size-4" />
                 More Than Value
                 <br />A Part of Your Story

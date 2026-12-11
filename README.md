@@ -984,7 +984,3 @@ Ketika mengubah source:
 - jangan log secret atau credential sensitif;
 - jalankan targeted checker + quality gate sebelum commit;
 - update README/docs ketika operational flow benar-benar berubah.
-
----
-
-**Kebijakan README ASIHJAYA RMS:** dokumentasikan apa yang sistem lakukan **sekarang**. Ide historis, integration yang dibatalkan, dan flow milestone yang sudah digantikan tidak termasuk current project overview.

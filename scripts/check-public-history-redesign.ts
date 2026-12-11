@@ -24,16 +24,13 @@ const accessCard = read(
 const publicHistory = read("src/features/customers/public-history.ts");
 const customerHistoryActions = read("src/app/actions/customer-history.ts");
 
-for (const asset of [
-  "public/customer-history/background-mobile.webp",
-  "public/customer-history/background-desktop.webp",
-]) {
-  assert.ok(existsSync(path.join(root, asset)), `${asset} tidak ditemukan.`);
-}
-
 assert.match(page, /PublicHistoryPortal/);
-assert.match(page, /background-mobile\.webp/);
-assert.match(page, /background-desktop\.webp/);
+assert.match(page, /<BackgroundVideo/);
+assert.match(page, /CUSTOMER_BACKGROUND_VIDEO \?\? "customer-background\.mp4"/);
+assert.match(page, /background=\{<BackgroundLayers \/>\}/);
+assert.match(portal, /\{background\}/);
+assert.match(page, /bg-\[var\(--background\)\]/);
+assert.doesNotMatch(page, /bg-\[(?:url|linear-gradient)\(/);
 assert.match(localAvatar, /AVATAR_DATABASE = "asihjaya-customer-portal"/);
 assert.match(localAvatar, /indexedDB\.open/);
 assert.match(localAvatar, /canvas\.toBlob\(resolve, "image\/webp"/);
@@ -62,5 +59,5 @@ assert.match(publicHistory, /itemSummary: items\.map\(\(item\) => \(\{/);
 assert.doesNotMatch(publicHistory, /itemSummary: items\.slice\(0, 4\)/);
 
 console.log(
-  "Public History redesign contracts: OK — glass portal, compact mobile density, local avatar, accordion history, PIN security, and responsive backgrounds are wired.",
+  "Public History redesign contracts: OK — glass portal, compact mobile density, local avatar, accordion history, PIN security, and video background with solid color fallback are wired.",
 );

@@ -19,6 +19,7 @@ function assertExcludes(source: string, needle: string, message: string) {
 
 const loginPage = readSource("src/app/(public)/login/page.tsx");
 const loginForm = readSource("src/components/auth/login-form.tsx");
+const loginVideo = readSource("src/components/media/background-video-player.tsx");
 
 assertIncludes(
   loginPage,
@@ -59,6 +60,24 @@ assertIncludes(
   loginPage,
   'className="pointer-events-none absolute inset-0 overflow-hidden"',
   "Dekorasi login harus dipotong pada layer terpisah agar tidak menambah area scroll.",
+);
+assertIncludes(
+  loginPage,
+  "flex-col items-center bg-white",
+  "Halaman login harus mempertahankan latar putih saat video tidak tersedia.",
+);
+assertIncludes(
+  loginPage,
+  "<BackgroundVideo",
+  "Halaman login harus memakai pemutar video latar bersama.",
+);
+for (const attribute of ["autoPlay", "muted", "loop", "playsInline", "object-cover"]) {
+  assertIncludes(loginVideo, attribute, `Video latar login memerlukan ${attribute}.`);
+}
+assertIncludes(
+  loginVideo,
+  "prefers-reduced-motion",
+  "Video latar login harus mengikuti preferensi pengurangan gerakan.",
 );
 assertIncludes(
   loginPage,

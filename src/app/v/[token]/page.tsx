@@ -5,6 +5,7 @@ import Image from "next/image";
 
 import { PublicHistoryPinVerificationForm } from "@/components/customers/public-history-access-form";
 import { PublicHistoryPortal } from "@/components/customers/public-history-portal";
+import { BackgroundVideo } from "@/components/media/background-video";
 import {
   CUSTOMER_HISTORY_ABSOLUTE_TIMEOUT_HOURS,
   CUSTOMER_HISTORY_IDLE_TIMEOUT_MINUTES,
@@ -45,20 +46,16 @@ function formatDateTime(value: Date | null | undefined) {
 
 function BackgroundLayers() {
   return (
-    <>
-      <div
-        aria-hidden="true"
-        className="fixed inset-0 -z-30 bg-[url('/customer-history/background-mobile.webp')] bg-cover bg-center bg-no-repeat lg:bg-[url('/customer-history/background-desktop.webp')]"
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[var(--background)]"
+    >
+      <BackgroundVideo
+        fileName={
+          process.env.CUSTOMER_BACKGROUND_VIDEO ?? "customer-background.mp4"
+        }
       />
-      <div
-        aria-hidden="true"
-        className="fixed inset-0 -z-20 bg-[linear-gradient(180deg,rgba(255,252,247,.18),rgba(242,229,211,.38))] lg:bg-[linear-gradient(90deg,rgba(255,252,247,.16),rgba(236,221,199,.25))]"
-      />
-      <div
-        aria-hidden="true"
-        className="fixed inset-0 -z-10 bg-white/5 backdrop-saturate-150"
-      />
-    </>
+    </div>
   );
 }
 
@@ -316,5 +313,5 @@ export default async function PublicCustomerHistoryPage({ params }: PageProps) {
     return <InvalidState message="Riwayat transaksi tidak tersedia." />;
   }
 
-  return <PublicHistoryPortal data={data} />;
+  return <PublicHistoryPortal data={data} background={<BackgroundLayers />} />;
 }

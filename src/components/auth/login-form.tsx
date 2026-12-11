@@ -129,10 +129,6 @@ export function LoginForm() {
       <div className="pt-2">
         <SubmitButton />
       </div>
-
-      <p className="text-center text-xs leading-5 text-[var(--muted)]">
-        Gunakan akun staff yang diberikan oleh administrator.
-      </p>
     </form>
   );
 }

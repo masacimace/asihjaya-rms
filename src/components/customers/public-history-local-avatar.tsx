@@ -281,7 +281,7 @@ export function PublicHistoryLocalAvatar({
       </button>
 
       {isOpen ? (
-        <div className="fixed inset-0 z-[140] grid place-items-center bg-black/[0.35] p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[140] grid place-items-center p-4 backdrop-blur-sm">
           <button
             type="button"
             className="absolute inset-0 cursor-default"
@@ -322,7 +322,8 @@ export function PublicHistoryLocalAvatar({
             </div>
 
             <p className="mt-5 text-center text-[10px] leading-[15px] text-neutral-600">
-              Foto disimpan hanya di browser perangkat ini. Foto tidak diunggah ke server ASIHJAYA.
+              Foto disimpan hanya di browser perangkat ini. Foto tidak diunggah
+              ke server ASIHJAYA.
             </p>
 
             {error ? (
@@ -347,7 +348,11 @@ export function PublicHistoryLocalAvatar({
                 className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-neutral-950 px-4 text-[12px] font-bold text-white transition hover:bg-neutral-800 disabled:cursor-wait disabled:opacity-60"
               >
                 <ImagePlus className="size-4" />
-                {busy ? "Memproses foto..." : avatarUrl ? "Ganti Foto" : "Pilih Foto"}
+                {busy
+                  ? "Memproses foto..."
+                  : avatarUrl
+                    ? "Ganti Foto"
+                    : "Pilih Foto"}
               </button>
               {avatarUrl ? (
                 <button

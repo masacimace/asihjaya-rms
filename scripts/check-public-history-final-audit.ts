@@ -27,12 +27,9 @@ const customerDetailPage = read(
   "src/app/(admin)/admin/pelanggan/[customerId]/page.tsx",
 );
 
-for (const asset of [
-  "public/customer-history/background-mobile.webp",
-  "public/customer-history/background-desktop.webp",
-]) {
-  assert.ok(existsSync(path.join(root, asset)), `${asset} tidak ditemukan.`);
-}
+assert.match(publicPage, /<BackgroundVideo/);
+assert.doesNotMatch(publicPage, /customer-history\/background-/);
+assert.doesNotMatch(portal, /customer-history\/background-/);
 
 assert.match(tokenSource, /V3_TOKEN_PATTERN/);
 assert.match(tokenSource, /v3\.\$\{transactionKind\}/);

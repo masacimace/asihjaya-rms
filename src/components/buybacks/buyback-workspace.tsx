@@ -70,7 +70,7 @@ import { formatDecimalInput } from "@/lib/decimal-presentation";
 import { cn } from "@/lib/utils";
 
 const inputClassName =
-  "h-11 w-full rounded-xl border border-[var(--border)] bg-white px-3 text-sm text-neutral-950 outline-none transition placeholder:text-neutral-400 focus:border-[var(--accent)] focus:ring-4 focus:ring-[var(--accent-soft)]";
+  "h-11 w-full rounded-xl border border-[var(--border)] bg-white px-3 !text-sm text-neutral-950 outline-none transition placeholder:text-neutral-400 focus:border-[var(--accent)] focus:ring-4 focus:ring-[var(--accent-soft)]";
 
 const payoutLabels: Record<BuybackPayoutMethod, string> = {
   cash: "Cash",
@@ -746,7 +746,7 @@ export function BuybackWorkspace({
           </section>
         ) : null}
 
-        <section className="rounded-2xl border border-[var(--border)] bg-white p-4 sm:p-5">
+        <section className="rounded-2xl border border-[var(--border)] bg-white p-4 !text-xs sm:p-5">
           <div>
             <h2 className="text-base font-semibold text-neutral-950">
               1. Customer penjual
@@ -768,7 +768,7 @@ export function BuybackWorkspace({
                   }
                   onFocus={customer.openCustomerSelector}
                   onBlur={customer.closeCustomerSelectorAfterDelay}
-                  placeholder="Cari nama, kode customer, atau nomor HP..."
+                  placeholder="Cari nama, kode customer, nomor HP..."
                   className={cn(inputClassName, "pl-10")}
                 />
                 {customer.isCustomerSelectorOpen ? (
@@ -842,7 +842,7 @@ export function BuybackWorkspace({
           </div>
         </section>
 
-        <section className="rounded-2xl border border-[var(--border)] bg-white p-4 sm:p-5">
+        <section className="rounded-2xl border border-[var(--border)] bg-white text-xs p-4 sm:p-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <h2 className="text-base font-semibold text-neutral-950">
@@ -904,9 +904,9 @@ export function BuybackWorkspace({
                       searchExisting();
                     }
                   }}
-                  placeholder="SKU, barcode, serial, atau nama produk"
+                  placeholder="SKU, barcode, serial, nama produk"
                   aria-label="Cari produk ASIHJAYA yang pernah dijual"
-                  className={cn(inputClassName, "pl-10 pr-10")}
+                  className={cn(inputClassName, "pl-10")}
                 />
                 {isSearching ? (
                   <LoaderCircle className="pointer-events-none absolute right-3 top-3.5 size-4 animate-spin text-[var(--accent)]" />
@@ -935,7 +935,7 @@ export function BuybackWorkspace({
                         className="flex min-w-0 flex-1 items-start justify-between gap-3 self-stretch rounded-lg px-1.5 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                       >
                         <span className="min-w-0 flex-1 self-center overflow-hidden">
-                          <span className="block truncate text-sm font-semibold text-neutral-950">
+                          <span className="block truncate text-xs font-semibold text-neutral-950">
                             {result.sku} · {result.productName}
                           </span>
                           <span className="mt-1 block max-w-full truncate text-xs text-[var(--muted)]">

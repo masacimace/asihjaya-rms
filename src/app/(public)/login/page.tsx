@@ -3,6 +3,7 @@ import Image from "next/image";
 import { redirect } from "next/navigation";
 
 import { LoginForm } from "@/components/auth/login-form";
+import { BackgroundVideo } from "@/components/media/background-video";
 import { getCurrentAuth, getDefaultRoute } from "@/lib/auth/session";
 
 export const metadata = {
@@ -18,7 +19,7 @@ export default async function LoginPage() {
 
   return (
     <main
-      className="relative flex min-h-screen flex-col items-center bg-[var(--background)] px-4 sm:px-6"
+      className="relative flex min-h-screen flex-col items-center px-4 sm:px-6"
       style={{
         minHeight: "100dvh",
         paddingTop: "max(1.25rem, env(safe-area-inset-top))",
@@ -28,9 +29,16 @@ export default async function LoginPage() {
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
-      ></div>
+      >
+        <BackgroundVideo
+          fileName={
+            process.env.LOGIN_BACKGROUND_VIDEO ?? "login-background.mp4"
+          }
+          opacity={0.8}
+        />
+      </div>
 
-      <section className="relative z-10 my-auto w-full max-w-md rounded-3xl border border-[var(--border)] bg-white p-6 sm:p-8">
+      <section className="relative z-10 my-auto w-full max-w-md border border-[var(--border)] rounded-2xl bg-white/98 p-6 sm:p-8">
         <div className="mr-2.5 mb-8 p-2 flex justify-center">
           <div className="inline-flex items-center justify-center gap-2">
             <Image
