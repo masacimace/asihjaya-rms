@@ -1,7 +1,6 @@
 import {
   AlertTriangle,
   BadgeDollarSign,
-  Banknote,
   Boxes,
   CalendarDays,
   CheckCircle2,
@@ -18,6 +17,7 @@ import {
   TrendingDown,
   TrendingUp,
   UsersRound,
+  Wallet,
   WalletCards,
 } from "lucide-react";
 import Link from "next/link";
@@ -25,6 +25,10 @@ import Link from "next/link";
 import { SalesTrendChart } from "@/components/admin/dashboard/sales-trend-chart";
 import { GoldReferenceCard } from "@/components/admin/dashboard/gold-reference-card";
 import { OnlineUsersCard } from "@/components/admin/dashboard/online-users-card";
+import {
+  quickActionClassName,
+  QuickActionContent,
+} from "@/components/admin/dashboard/quick-action-card";
 import type {
   AdminDashboardActivityKind,
   AdminDashboardAlertTone,
@@ -41,7 +45,11 @@ import {
 import { MetalPriceRateDrawer } from "@/components/pricing/metal-price-rate-drawer";
 import { getBuybackPriceRateSettingsData } from "@/features/pricing/buyback-price-rates";
 import { getMetalPriceRateSettingsData } from "@/features/pricing/metal-price-rates";
-import { hasAnyPermission, hasPermission, requirePermission } from "@/lib/auth/session";
+import {
+  hasAnyPermission,
+  hasPermission,
+  requirePermission,
+} from "@/lib/auth/session";
 import { QuickCashButton } from "@/components/cash-movements/quick-cash-button";
 import { getQuickCashShifts } from "@/features/cash-movements/queries";
 import { getGoldReference } from "@/server/integrations/gold-reference/emas-api";
@@ -52,34 +60,38 @@ export const metadata = {
 
 const quickActions = [
   {
+    kind: "link",
     label: "Tambah Produk",
     description: "Form pembuatan produk baru",
     href: "/admin/produk/tambah",
     icon: Boxes,
   },
   {
+    kind: "cash",
+    label: "Catat Kas",
+    description: "Catat kas masuk dan keluar",
+    icon: Wallet,
+  },
+  {
+    kind: "link",
     label: "Batch Produk",
     description: "Pembuatan produk dengan excel",
     href: "/admin/produk/import",
     icon: PackageCheck,
   },
   {
+    kind: "link",
     label: "Riwayat Penjualan",
     description: "Riwayat transaksi penjualan",
     href: "/admin/penjualan?q=&range=all&outletId=&status=&paymentMethod=",
     icon: ReceiptText,
   },
   {
+    kind: "link",
     label: "Riwayat Buyback",
     description: "Tinjau transaksi Buyback",
     href: "/admin/buyback?q=&range=thisMonth&process=all&payout=all",
     icon: History,
-  },
-  {
-    label: "Pemasukan Bank",
-    description: "Tinjau transaksi Buyback",
-    href: "/admin/operasional/pemasukan-bank",
-    icon: Banknote,
   },
 ] as const;
 
@@ -301,7 +313,10 @@ export default async function AdminDashboardPage({
     resolvedSearchParams.range,
   );
   const canManagePricing = hasPermission(auth, "pricing.manage");
-  const canRecordCash = hasAnyPermission(auth, ["shifts.manage", "payments.manage"]);
+  const canRecordCash = hasAnyPermission(auth, [
+    "shifts.manage",
+    "payments.manage",
+  ]);
   const quickCashShifts = canRecordCash ? await getQuickCashShifts(auth) : [];
   const [dashboard, metalPriceRows, buybackPriceRows, goldReference] =
     await Promise.all([
@@ -746,24 +761,31 @@ export default async function AdminDashboardPage({
             <h2 className="font-semibold text-neutral-950">Aksi Cepat</h2>
 
             <div className="mt-4 grid grid-cols-2 gap-2.5">
-              {canRecordCash ? <QuickCashButton shifts={quickCashShifts} /> : null}
-              {quickActions.map(({ label, description, href, icon: Icon }) => (
-                <Link
-                  key={label}
-                  href={href}
-                  className="group flex min-h-28 flex-col items-center justify-center rounded-xl border border-[var(--border)] p-3 text-center transition hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]"
-                >
-                  <Icon className="size-5 text-[var(--accent)] transition-transform group-hover:scale-105" />
+              {quickActions.map((action) => {
+                const content = <QuickActionContent {...action} />;
 
-                  <p className="mt-2 text-xs font-semibold text-neutral-900">
-                    {label}
-                  </p>
+                if (action.kind === "cash") {
+                  return canRecordCash ? (
+                    <QuickCashButton
+                      key={action.kind}
+                      shifts={quickCashShifts}
+                      className={quickActionClassName}
+                    >
+                      {content}
+                    </QuickCashButton>
+                  ) : null;
+                }
 
-                  <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-[var(--muted)]">
-                    {description}
-                  </p>
-                </Link>
-              ))}
+                return (
+                  <Link
+                    key={action.href}
+                    href={action.href}
+                    className={quickActionClassName}
+                  >
+                    {content}
+                  </Link>
+                );
+              })}
 
               {canManagePricing ? (
                 <MetalPriceRateDrawer

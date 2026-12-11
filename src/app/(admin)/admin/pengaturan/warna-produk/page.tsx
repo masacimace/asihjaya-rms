@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, Palette, PlusCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, PlusCircle } from "lucide-react";
 import Link from "next/link";
 
 import { saveProductColorPresetAction } from "@/app/actions/product-color-presets";
@@ -29,7 +29,9 @@ function PresetFields({
 }) {
   return (
     <>
-      {preset ? <input type="hidden" name="presetId" value={preset.id} /> : null}
+      {preset ? (
+        <input type="hidden" name="presetId" value={preset.id} />
+      ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label>
@@ -98,16 +100,11 @@ export default async function ProductColorPresetSettingsPage({
       <section className="rounded-3xl border border-[var(--border)] bg-white p-6 lg:p-7">
         <Link
           href="/admin/pengaturan"
-          className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-neutral-700 hover:text-[var(--accent)]"
+          className="mb-2 inline-flex items-center gap-2 text-sm font-semibold text-neutral-700 hover:text-[var(--accent)]"
         >
           <ArrowLeft className="size-4" />
           Kembali ke Pengaturan
         </Link>
-
-        <div className="inline-flex items-center gap-2 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent)]">
-          <Palette className="size-3.5" />
-          Master produk
-        </div>
         <h1 className="mt-4 text-2xl font-semibold text-neutral-950 sm:text-3xl">
           Varian Warna Produk
         </h1>
@@ -140,9 +137,12 @@ export default async function ProductColorPresetSettingsPage({
             <PlusCircle className="size-5" />
           </div>
           <div>
-            <h2 className="font-semibold text-neutral-950">Tambah Preset Warna</h2>
+            <h2 className="font-semibold text-neutral-950">
+              Tambah Preset Warna
+            </h2>
             <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
-              Nama warna harus unik. Preset baru langsung aktif kecuali checkbox dinonaktifkan.
+              Nama warna harus unik. Preset baru langsung aktif kecuali checkbox
+              dinonaktifkan.
             </p>
           </div>
         </div>
@@ -164,7 +164,8 @@ export default async function ProductColorPresetSettingsPage({
         <div className="mt-5 grid gap-3">
           {presets.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-[var(--border)] px-4 py-6 text-sm text-[var(--muted)]">
-              Belum ada preset warna. Tambahkan preset pertama dari form di atas.
+              Belum ada preset warna. Tambahkan preset pertama dari form di
+              atas.
             </p>
           ) : (
             presets.map((preset) => (
@@ -175,7 +176,9 @@ export default async function ProductColorPresetSettingsPage({
                 <summary className="cursor-pointer list-none">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-semibold text-neutral-950">{preset.name}</p>
+                      <p className="font-semibold text-neutral-950">
+                        {preset.name}
+                      </p>
                       <p className="mt-1 line-clamp-2 text-xs leading-5 text-[var(--muted)]">
                         {preset.description || "Tanpa deskripsi"}
                       </p>

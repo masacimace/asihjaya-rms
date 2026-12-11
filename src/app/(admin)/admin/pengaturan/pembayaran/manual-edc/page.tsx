@@ -1,10 +1,4 @@
-import {
-  ArrowLeft,
-  CheckCircle2,
-  CreditCard,
-  Landmark,
-  Settings2,
-} from "lucide-react";
+import { ArrowLeft, CheckCircle2, CreditCard, Landmark } from "lucide-react";
 import Link from "next/link";
 
 import { saveManualPaymentProfileAction } from "@/app/actions/manual-payment-settings";
@@ -42,7 +36,9 @@ function ProfileFields({
 
   return (
     <>
-      {profile ? <input type="hidden" name="profileId" value={profile.id} /> : null}
+      {profile ? (
+        <input type="hidden" name="profileId" value={profile.id} />
+      ) : null}
       <input type="hidden" name="profileType" value={profileType} />
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -54,7 +50,9 @@ function ProfileFields({
             defaultValue={profile?.outletId ?? data.outlets[0]?.id ?? ""}
             className={inputClassName}
           >
-            <option value="" disabled>Pilih outlet</option>
+            <option value="" disabled>
+              Pilih outlet
+            </option>
             {data.outlets.map((outlet) => (
               <option key={outlet.id} value={outlet.id}>
                 {outlet.name} · {outlet.code}
@@ -171,7 +169,9 @@ function ProfileFields({
         type="submit"
         className="mt-4 inline-flex h-10 items-center justify-center rounded-xl bg-neutral-950 px-4 text-sm font-semibold text-white transition hover:bg-neutral-800"
       >
-        {profile ? "Simpan perubahan" : `Tambah ${profileTypeLabels[profileType]}`}
+        {profile
+          ? "Simpan perubahan"
+          : `Tambah ${profileTypeLabels[profileType]}`}
       </button>
     </>
   );
@@ -184,7 +184,9 @@ function ProfileSection({
   data: ManualPaymentSettingsData;
   profileType: PosManualPaymentProfileType;
 }) {
-  const profiles = data.profiles.filter((profile) => profile.profileType === profileType);
+  const profiles = data.profiles.filter(
+    (profile) => profile.profileType === profileType,
+  );
   const isEdc = profileType === "edc";
   const Icon = isEdc ? CreditCard : Landmark;
 
@@ -195,7 +197,9 @@ function ProfileSection({
           <Icon className="size-5" />
         </div>
         <div>
-          <h2 className="font-semibold text-neutral-950">{profileTypeLabels[profileType]}</h2>
+          <h2 className="font-semibold text-neutral-950">
+            {profileTypeLabels[profileType]}
+          </h2>
           <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
             {isEdc
               ? "Terminal yang dapat dipilih kasir untuk metode pembayaran EDC."
@@ -204,7 +208,10 @@ function ProfileSection({
         </div>
       </div>
 
-      <details className="mt-5 rounded-2xl border border-[var(--border)] bg-neutral-50 p-4" open={profiles.length === 0}>
+      <details
+        className="mt-5 rounded-2xl border border-[var(--border)] bg-neutral-50 p-4"
+        open={profiles.length === 0}
+      >
         <summary className="cursor-pointer text-sm font-semibold text-neutral-900">
           Tambah {profileTypeLabels[profileType]}
         </summary>
@@ -216,28 +223,49 @@ function ProfileSection({
       <div className="mt-4 grid gap-3">
         {profiles.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-[var(--border)] px-4 py-5 text-sm text-[var(--muted)]">
-            Belum ada {profileTypeLabels[profileType].toLowerCase()} yang dikonfigurasi.
+            Belum ada {profileTypeLabels[profileType].toLowerCase()} yang
+            dikonfigurasi.
           </p>
         ) : (
           profiles.map((profile) => (
-            <details key={profile.id} className="rounded-2xl border border-[var(--border)] p-4">
+            <details
+              key={profile.id}
+              className="rounded-2xl border border-[var(--border)] p-4"
+            >
               <summary className="cursor-pointer list-none">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="font-semibold text-neutral-950">{profile.name}</p>
+                    <p className="font-semibold text-neutral-950">
+                      {profile.name}
+                    </p>
                     <p className="mt-1 text-xs text-[var(--muted)]">
                       {profile.outletName} · {profile.provider}
                       {profile.terminalId ? ` · ${profile.terminalId}` : ""}
-                      {profile.destinationAccount ? ` · ${profile.destinationAccount}` : ""}
+                      {profile.destinationAccount
+                        ? ` · ${profile.destinationAccount}`
+                        : ""}
                     </p>
                   </div>
-                  <span className={profile.isActive ? "text-xs font-semibold text-emerald-700" : "text-xs font-semibold text-neutral-400"}>
+                  <span
+                    className={
+                      profile.isActive
+                        ? "text-xs font-semibold text-emerald-700"
+                        : "text-xs font-semibold text-neutral-400"
+                    }
+                  >
                     {profile.isActive ? "Aktif" : "Nonaktif"}
                   </span>
                 </div>
               </summary>
-              <form action={saveManualPaymentProfileAction} className="mt-4 border-t border-[var(--border)] pt-4">
-                <ProfileFields data={data} profile={profile} profileType={profileType} />
+              <form
+                action={saveManualPaymentProfileAction}
+                className="mt-4 border-t border-[var(--border)] pt-4"
+              >
+                <ProfileFields
+                  data={data}
+                  profile={profile}
+                  profileType={profileType}
+                />
               </form>
             </details>
           ))
@@ -266,20 +294,18 @@ export default async function SettingsPage({
       <section className="rounded-3xl border border-[var(--border)] bg-white p-6 lg:p-7">
         <Link
           href="/admin/pengaturan"
-          className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-neutral-700 hover:text-[var(--accent)]"
+          className="mb-2 inline-flex items-center gap-2 text-sm font-semibold text-neutral-700 hover:text-[var(--accent)]"
         >
           <ArrowLeft className="size-4" />
           Kembali ke Pengaturan
         </Link>
-        <div className="inline-flex items-center gap-2 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent)]">
-          <Settings2 className="size-3.5" />
-          Pengaturan pembayaran
-        </div>
         <h1 className="mt-4 text-2xl font-semibold text-neutral-950 sm:text-3xl">
           Metode & Akun Pembayaran
         </h1>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-[var(--muted)]">
-          Atur terminal EDC dan rekening Transfer yang dapat dipilih kasir. Tidak ada approval code, evidence, co-verification, atau settlement verification pada transaksi POS.
+          Atur terminal EDC dan rekening Transfer yang dapat dipilih kasir.
+          Tidak ada approval code, evidence, co-verification, atau settlement
+          verification pada transaksi POS.
         </p>
         <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-emerald-700">
           <CheckCircle2 className="size-4" />
@@ -288,9 +314,12 @@ export default async function SettingsPage({
       </section>
 
       {message ? (
-        <div className={messageType === "error"
-          ? "rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-          : "rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"}
+        <div
+          className={
+            messageType === "error"
+              ? "rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+              : "rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+          }
         >
           {message}
         </div>

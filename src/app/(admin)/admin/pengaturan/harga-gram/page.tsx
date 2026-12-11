@@ -1,4 +1,4 @@
-import { ArrowLeft, BadgeDollarSign, Scale } from "lucide-react";
+import { ArrowLeft, Scale } from "lucide-react";
 import Link from "next/link";
 
 import { GoldReferenceRatePanel } from "@/components/pricing/gold-reference-rate-panel";
@@ -33,13 +33,9 @@ export default async function MetalPriceSettingsPage() {
           Kembali ke Pengaturan
         </Link>
 
-        <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent)]">
-              <BadgeDollarSign className="size-3.5" />
-              Dynamic Pricing
-            </div>
-            <h1 className="mt-3 text-2xl font-semibold text-neutral-950 sm:text-3xl">
+            <h1 className="mt-2 text-2xl font-semibold text-neutral-950 sm:text-3xl">
               Harga / Gram Global
             </h1>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)]">

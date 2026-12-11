@@ -13,7 +13,6 @@ import {
   Sparkles,
   Trash2,
   UserRound,
-  WalletCards,
   Wrench,
 } from "lucide-react";
 import {
@@ -32,7 +31,10 @@ import {
   type BuybackBankAccountOption,
 } from "@/app/actions/buyback-bank-payouts";
 import { searchBuybackExistingItemsAction } from "@/app/actions/buybacks";
-import { createPosQuickCustomerAction, searchPosCustomersAction } from "@/app/actions/pos";
+import {
+  createPosQuickCustomerAction,
+  searchPosCustomersAction,
+} from "@/app/actions/pos";
 import { BuybackExistingItemImage } from "@/components/buybacks/buyback-existing-item-image";
 import {
   QuickPriceRateControl,
@@ -391,9 +393,9 @@ export function BuybackWorkspace({
     BuybackExistingItemOption[]
   >([]);
   const existingSearchRequestRef = useRef(0);
-  const existingSearchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
+  const existingSearchDebounceRef = useRef<ReturnType<
+    typeof setTimeout
+  > | null>(null);
   const [isSearching, startSearchTransition] = useTransition();
   const [payouts, setPayouts] = useState<PayoutState>({
     cash: "",
@@ -738,42 +740,6 @@ export function BuybackWorkspace({
           value={payouts.bankAccountProfileId}
         />
 
-        {state.status === "success" && state.result ? (
-          <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-800">
-            <div className="flex items-start gap-3">
-              <CheckCircle2 className="mt-0.5 size-5 shrink-0" />
-              <div>
-                <p className="font-semibold">{state.message}</p>
-                <p className="mt-1 text-sm">
-                  {state.result.itemCount} item ·{" "}
-                  {formatCurrency(state.result.totalAmount)}. Barang masuk
-                  antrean Cuci/Rongsok dan belum tersedia untuk dijual di POS.
-                </p>
-                <p className="mt-1 text-xs">
-                  Jika pelanggan meminta nota, buka detail transaksi lalu pilih
-                  Cetak Nota.
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <a
-                    href={`/pos/buyback?detail=${state.result.buybackId}`}
-                    className="rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-800"
-                  >
-                    Lihat Detail Buyback
-                  </a>
-                  <a
-                    href={`/api/buybacks/${state.result.buybackId}/receipt-certificate`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-800"
-                  >
-                    Buka Nota PDF
-                  </a>
-                </div>
-              </div>
-            </div>
-          </section>
-        ) : null}
-
         {state.status === "error" || feedback ? (
           <section className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
             {state.status === "error" ? state.message : feedback}
@@ -808,7 +774,10 @@ export function BuybackWorkspace({
                 {customer.isCustomerSelectorOpen ? (
                   <div className="absolute z-30 mt-2 max-h-64 w-full overflow-y-auto rounded-2xl border border-[var(--border)] bg-white p-1 shadow-xl">
                     {customer.isCustomerSearchPending ? (
-                      <p role="status" className="px-3 py-2.5 text-sm text-[var(--muted)]">
+                      <p
+                        role="status"
+                        className="px-3 py-2.5 text-sm text-[var(--muted)]"
+                      >
                         Mencari customer…
                       </p>
                     ) : customer.customerSearchError ? (
@@ -848,7 +817,10 @@ export function BuybackWorkspace({
                         </button>
                       ))
                     ) : (
-                      <p role="status" className="px-3 py-2.5 text-sm text-[var(--muted)]">
+                      <p
+                        role="status"
+                        className="px-3 py-2.5 text-sm text-[var(--muted)]"
+                      >
                         {customer.customerQuery.trim()
                           ? "Customer tidak ditemukan"
                           : "Belum ada customer aktif"}
@@ -1382,9 +1354,6 @@ export function BuybackWorkspace({
 
         <section className="rounded-2xl border border-[var(--border)] bg-white p-4 sm:p-5">
           <div className="flex items-start gap-3">
-            <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
-              <WalletCards className="size-5" />
-            </div>
             <div>
               <h2 className="font-semibold text-neutral-950">
                 3. Payout ke Customer
@@ -1626,6 +1595,42 @@ export function BuybackWorkspace({
             {isSubmitting ? "Memproses Buyback..." : "Selesaikan Buyback"}
           </button>
         </section>
+
+        {state.status === "success" && state.result ? (
+          <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-800">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 className="mt-0.5 size-5 shrink-0" />
+              <div>
+                <p className="font-semibold">{state.message}</p>
+                <p className="mt-1 text-sm">
+                  {state.result.itemCount} item ·{" "}
+                  {formatCurrency(state.result.totalAmount)}. Barang masuk
+                  antrean Cuci/Rongsok dan belum tersedia untuk dijual di POS.
+                </p>
+                <p className="mt-1 text-xs">
+                  Jika pelanggan meminta nota, buka detail transaksi lalu pilih
+                  Cetak Nota.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <a
+                    href={`/pos/buyback?detail=${state.result.buybackId}`}
+                    className="rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-800"
+                  >
+                    Lihat Detail Buyback
+                  </a>
+                  <a
+                    href={`/api/buybacks/${state.result.buybackId}/receipt-certificate`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-800"
+                  >
+                    Buka Nota PDF
+                  </a>
+                </div>
+              </div>
+            </div>
+          </section>
+        ) : null}
       </form>
 
       {customer.isQuickCustomerDialogOpen ? (

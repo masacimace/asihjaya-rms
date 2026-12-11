@@ -17,7 +17,6 @@ import {
   MapPin,
   PackageCheck,
   PackageOpen,
-  Scale,
   ShieldAlert,
   Store,
   Tag,
@@ -175,54 +174,28 @@ function formatReferenceType(value: string | null) {
     .join(" ");
 }
 
-function SummaryCard({
-  title,
-  value,
-  helper,
-  icon,
-}: {
-  title: string;
-  value: string;
-  helper: string;
-  icon: ReactNode;
-}) {
-  return (
-    <article className="min-w-0 rounded-2xl border border-[var(--border)] bg-white p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-[var(--muted)] sm:text-sm">
-            {title}
-          </p>
-          <p className="mt-2 break-words text-base font-semibold text-neutral-950 sm:text-xl">
-            {value}
-          </p>
-          <p className="mt-2 text-xs leading-5 text-[var(--muted)]">
-            {helper}
-          </p>
-        </div>
-        <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] sm:size-11">
-          {icon}
-        </div>
-      </div>
-    </article>
-  );
-}
-
 function DetailTile({
   label,
   value,
   helper,
   icon,
   mono = false,
+  className,
 }: {
   label: string;
   value: string;
   helper?: string;
   icon?: ReactNode;
   mono?: boolean;
+  className?: string;
 }) {
   return (
-    <div className="min-w-0 rounded-xl border border-[var(--border)] bg-neutral-50/70 p-3.5">
+    <div
+      className={cn(
+        "min-w-0 rounded-xl border border-[var(--border)] bg-neutral-50/70 p-3.5",
+        className,
+      )}
+    >
       <div className="flex min-w-0 items-start gap-3">
         {icon ? (
           <div className="mt-0.5 shrink-0 text-neutral-400">{icon}</div>
@@ -543,13 +516,11 @@ export default async function ProductItemDetailPage({
         <SuccessNotice sku={item.sku} barcode={item.barcode} />
       ) : null}
 
-      <section className="grid min-w-0 gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
+      <section className="grid min-w-0 gap-5 md:grid-cols-[min(38%,360px)_minmax(0,1fr)] xl:grid-cols-[min(25%,360px)_minmax(410px,1.3fr)_minmax(0,1fr)]">
         <article className="min-w-0 rounded-2xl border border-[var(--border)] bg-white p-4 sm:p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-sm font-semibold text-neutral-950">
-                Visual Item
-              </p>
+              <h2 className="font-semibold text-neutral-950">Visual Item</h2>
               <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
                 Foto untuk pemeriksaan barang fisik dan katalog.
               </p>
@@ -592,51 +563,14 @@ export default async function ProductItemDetailPage({
           </div>
         </article>
 
-        <div className="grid min-w-0 grid-cols-2 gap-4">
-          <SummaryCard
-            title="Harga Dasar Saat Ini"
-            value={formatMoney(currentBasePrice)}
-            helper={
-              currentBasePrice === null
-                ? "Harga/Gram aktif untuk kadar item belum tersedia."
-                : "Dihitung dari berat × Harga/Gram aktif."
-            }
-            icon={<CircleDollarSign className="size-5" />}
-          />
-          <SummaryCard
-            title="Berat Aktual"
-            value={formatDecimal(item.weightGram, "gram")}
-            helper="Berat fisik item yang tersimpan saat ini."
-            icon={<Scale className="size-5" />}
-          />
-          <SummaryCard
-            title="Harga per Gram"
-            value={formatMoney(currentPricePerGram)}
-            helper={
-              currentPricePerGram
-                ? `Harga aktif untuk kadar ${purityKey ?? "-"}%.`
-                : "Belum ada Harga/Gram aktif untuk kadar item."
-            }
-            icon={<Tag className="size-5" />}
-          />
-          <SummaryCard
-            title="Lokasi Saat Ini"
-            value={locationName}
-            helper={item.outletCode ? `Kode outlet ${item.outletCode}` : "Outlet belum tersedia."}
-            icon={<MapPin className="size-5" />}
-          />
-        </div>
-      </section>
-
-      <section className="grid min-w-0 gap-6 xl:grid-cols-2">
-        <article className="min-w-0 rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6">
+        <article className="flex min-w-0 flex-col rounded-2xl border border-[var(--border)] bg-white p-4 sm:p-5">
           <SectionHeader
             icon={<Hash className="size-5" />}
             title="Identitas Permanen"
             description="Referensi utama untuk pencarian, scan, pencetakan label, dan audit item."
           />
 
-          <dl className="mt-5 grid gap-3 sm:grid-cols-2">
+          <dl className="mt-5 grid flex-1 gap-3 sm:grid-cols-2 [&>div]:content-center">
             <DetailTile
               label="SKU"
               value={item.sku}
@@ -664,25 +598,24 @@ export default async function ProductItemDetailPage({
               helper="Nama yang tampil pada pencarian dan transaksi."
               icon={<Tag className="size-4" />}
             />
-            <div className="sm:col-span-2">
-              <DetailTile
-                label="Master Product"
-                value={`${item.productName} · ${item.productCode}`}
-                helper="Item fisik ini tetap terhubung dengan master product tersebut."
-                icon={<PackageOpen className="size-4" />}
-              />
-            </div>
+            <DetailTile
+              className="sm:col-span-2"
+              label="Master Product"
+              value={`${item.productName} · ${item.productCode}`}
+              helper="Item fisik ini tetap terhubung dengan master product tersebut."
+              icon={<PackageOpen className="size-4" />}
+            />
           </dl>
         </article>
 
-        <article className="min-w-0 rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6">
+        <article className="flex min-w-0 flex-col rounded-2xl border border-[var(--border)] bg-white p-4 sm:p-5 md:max-xl:col-span-2">
           <SectionHeader
             icon={<Gem className="size-5" />}
             title="Spesifikasi Produk"
             description="Karakteristik fisik yang membantu verifikasi, penilaian, dan pelayanan pelanggan."
           />
 
-          <dl className="mt-5 grid grid-cols-2 gap-3">
+          <dl className="mt-5 grid flex-1 grid-cols-2 gap-3 [&>div]:content-center">
             <DetailTile
               label="Berat"
               value={formatDecimal(item.weightGram, "gram")}
@@ -699,9 +632,11 @@ export default async function ProductItemDetailPage({
               label="Kadar tukar"
               value={formatDecimal(item.exchangePurityPercent, "%")}
             />
-            <div className="col-span-2">
-              <DetailTile label="Warna" value={item.color ?? "Belum diisi"} />
-            </div>
+            <DetailTile
+              className="col-span-2"
+              label="Warna"
+              value={item.color ?? "Belum diisi"}
+            />
           </dl>
         </article>
       </section>

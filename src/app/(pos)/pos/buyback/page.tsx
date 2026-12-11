@@ -33,6 +33,8 @@ export const metadata = {
 
 export const runtime = "nodejs";
 
+const RECENT_BUYBACK_LIMIT = 3;
+
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -79,7 +81,7 @@ export default async function PosBuybackPage({ searchParams }: PageProps) {
       organizationId: auth.organization.id,
       outletId: primaryOutlet.id,
       detailId,
-      limit: 5,
+      limit: RECENT_BUYBACK_LIMIT,
     }),
     getActiveProductColorPresetOptions(auth.organization.id),
     getActiveGoldBuybackPriceRates({
@@ -238,7 +240,7 @@ export default async function PosBuybackPage({ searchParams }: PageProps) {
               data={historyData}
               timeZone={auth.organization.timezone}
               mode="preview"
-              pageSize={5}
+              pageSize={RECENT_BUYBACK_LIMIT}
               historyBaseHref="/pos/buyback/riwayat"
               feedback={feedback}
               processingQuickActions={processingQuickActions}

@@ -49,8 +49,10 @@ assert(
 );
 
 assert(
-  /detailId,\s*limit:\s*5,/m.test(mainPage),
-  "Halaman /pos/buyback wajib hanya mengambil lima history terbaru.",
+  mainPage.includes("const RECENT_BUYBACK_LIMIT = 3;") &&
+    mainPage.includes("limit: RECENT_BUYBACK_LIMIT,") &&
+    mainPage.includes("pageSize={RECENT_BUYBACK_LIMIT}"),
+  "Halaman /pos/buyback harus mengambil dan menampilkan maksimal tiga transaksi terbaru.",
 );
 
 assert(
@@ -153,5 +155,5 @@ assert(
 );
 
 console.log(
-  "OK: Buyback history UX V4 valid — shared compact row-card, collapsible filters, adaptive pagination, preview unchanged.",
+  "OK: Buyback history UX V4 valid — shared compact row-card, collapsible filters, adaptive pagination, three-transaction preview.",
 );

@@ -16,6 +16,7 @@ import {
   parseProductItemListFilters,
   type ItemAvailability,
   type ItemCondition,
+  type ProductItemListFilters,
 } from "@/features/inventory/product-item-contracts";
 import {
   getInventoryOutletOptions,
@@ -157,22 +158,11 @@ function formatDateTime(value: Date | null) {
   }).format(value);
 }
 
-function buildInventoryUrl(
-  page: number,
-  filters: {
-    search: string;
-    outletId: string | null;
-    availability: ItemAvailability | null;
-    condition: ItemCondition | null;
-    status: "active" | "archived";
-  },
-) {
+function buildInventoryUrl(page: number, filters: ProductItemListFilters) {
   const params = new URLSearchParams();
 
   if (filters.search) params.set("q", filters.search);
   if (filters.outletId) params.set("outletId", filters.outletId);
-  if (filters.availability) params.set("availability", filters.availability);
-  if (filters.condition) params.set("condition", filters.condition);
   if (filters.status !== "active") params.set("status", filters.status);
   if (page > 1) params.set("page", String(page));
 
@@ -264,7 +254,12 @@ export default async function InventoryPage({
     "inventory.manage",
   ]);
   const query = await searchParams;
-  const filters = parseProductItemListFilters(query);
+  const filters = parseProductItemListFilters({
+    q: query.q,
+    status: query.status,
+    outletId: query.outletId,
+    page: query.page,
+  });
   const [overview, outletOptions, itemList, activePriceRateMap] =
     await Promise.all([
       getProductItemOverview(auth.organization.id),
@@ -272,23 +267,15 @@ export default async function InventoryPage({
       getProductItemList(auth.organization.id, filters),
       getActiveGoldPriceRateMap(auth.organization.id),
     ]);
-  const isFiltered = Boolean(
-    filters.search ||
-    filters.outletId ||
-    filters.availability ||
-    filters.condition ||
-    filters.status !== "active",
-  );
   const selectedOutlet = outletOptions.find(
     (outlet) => outlet.id === filters.outletId,
   );
   const activeFilterCount = [
-    filters.search || null,
+    filters.search,
     filters.outletId,
-    filters.availability,
-    filters.condition,
-    filters.status !== "active" ? filters.status : null,
+    filters.status !== "active",
   ].filter(Boolean).length;
+  const isFiltered = activeFilterCount > 0;
   const paginationTokens = getPaginationTokens(
     itemList.page,
     itemList.pageCount,
@@ -359,10 +346,10 @@ export default async function InventoryPage({
                 </span>
               )}
             </div>
-            <p className="mt-1 line-clamp-2 text-xs leading-5 text-[var(--muted)]">
+            <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
               {isFiltered
-                ? `${formatNumber(itemList.total)} item sesuai filter. Buka untuk mengubah pencarian, outlet, status stok, atau kondisi.`
-                : "Buka untuk mencari item berdasarkan SKU, barcode, produk, outlet, status stok, atau kondisi."}
+                ? `${formatNumber(itemList.total)} item sesuai filter. Buka untuk mengubah pencarian, status item, atau outlet.`
+                : "Cari berdasarkan SKU, barcode baru atau lama, nama, atau kode produk."}
             </p>
           </div>
 
@@ -377,21 +364,23 @@ export default async function InventoryPage({
           </div>
         </summary>
 
-        <div className="border-t border-[var(--border)] px-4 py-4 sm:px-5 sm:py-5">
-          <form className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <label className="flex h-11 items-center gap-3 rounded-xl border border-[var(--border)] bg-neutral-50 px-3 transition focus-within:border-[var(--accent)] focus-within:bg-white md:col-span-2 xl:col-span-2">
+        <div className="@container border-t border-[var(--border)] px-4 py-4 sm:px-5 sm:py-5">
+          <form className="grid grid-cols-1 gap-3 @xl:grid-cols-[1fr_1fr_auto] @3xl:grid-cols-[2fr_minmax(10rem,1fr)_minmax(11rem,1fr)_auto]">
+            <label className="col-span-full flex h-11 min-w-0 items-center gap-3 rounded-xl border border-[var(--border)] bg-neutral-50 px-3 transition focus-within:border-[var(--accent)] focus-within:bg-white @3xl:col-span-1">
               <Search className="size-4 shrink-0 text-neutral-400" />
               <input
                 name="q"
                 type="search"
+                aria-label="Cari item inventaris"
                 defaultValue={filters.search}
-                placeholder="Cari SKU, barcode baru/lama, nama, atau kode produk..."
-                className="min-w-0 flex-1 bg-transparent text-sm text-neutral-950 outline-none placeholder:text-neutral-400"
+                placeholder="Cari item inventaris..."
+                className="min-w-0 flex-1 bg-transparent text-sm text-ellipsis text-neutral-950 outline-none placeholder:text-neutral-400"
               />
             </label>
 
             <select
               name="status"
+              aria-label="Status item"
               defaultValue={filters.status}
               className="h-11 min-w-0 rounded-xl border border-[var(--border)] bg-white px-3 text-sm text-neutral-700 outline-none transition focus:border-[var(--accent)]"
             >
@@ -401,6 +390,7 @@ export default async function InventoryPage({
 
             <select
               name="outletId"
+              aria-label="Outlet"
               defaultValue={filters.outletId ?? ""}
               className="h-11 min-w-0 rounded-xl border border-[var(--border)] bg-white px-3 text-sm text-neutral-700 outline-none transition focus:border-[var(--accent)]"
             >
@@ -413,40 +403,12 @@ export default async function InventoryPage({
               ))}
             </select>
 
-            <select
-              name="availability"
-              defaultValue={filters.availability ?? ""}
-              className="h-11 min-w-0 rounded-xl border border-[var(--border)] bg-white px-3 text-sm text-neutral-700 outline-none transition focus:border-[var(--accent)]"
-            >
-              <option value="">Semua status stok</option>
-              <option value="available">Tersedia</option>
-              <option value="reserved">Reserved</option>
-              <option value="draft">Draft</option>
-              <option value="migration_hold">Hold Migrasi</option>
-              <option value="processing">Pemrosesan Buyback</option>
-              <option value="inspection">Inspeksi</option>
-              <option value="sold">Terjual</option>
-            </select>
-
-            <select
-              name="condition"
-              defaultValue={filters.condition ?? ""}
-              className="h-11 min-w-0 rounded-xl border border-[var(--border)] bg-white px-3 text-sm text-neutral-700 outline-none transition focus:border-[var(--accent)]"
-            >
-              <option value="">Semua kondisi</option>
-              <option value="good">Baru</option>
-              <option value="used">Bekas</option>
-              <option value="damaged">Rusak</option>
-              <option value="lost">Hilang</option>
-              <option value="returned">Retur</option>
-            </select>
-
-            <div className="grid grid-cols-2 gap-2 md:col-span-2 xl:col-span-2 xl:flex xl:justify-end">
+            <div className="grid grid-cols-2 gap-2 @xl:flex">
               <button
                 type="submit"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-neutral-950 px-5 text-sm font-semibold !text-white transition hover:bg-neutral-800 [&_svg]:!text-white"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-neutral-950 px-3 text-sm font-semibold !text-white transition hover:bg-neutral-800 sm:px-5 [&_svg]:!text-white"
               >
-                <Filter className="size-4" />
+                <Filter className="size-4 shrink-0" />
                 Terapkan
               </button>
               <Link
@@ -499,8 +461,8 @@ export default async function InventoryPage({
               Tidak ada item yang cocok
             </p>
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[var(--muted)]">
-              Coba ubah kata kunci, status, kondisi, outlet, atau reset filter
-              untuk melihat seluruh item inventaris aktif.
+              Ubah kata kunci, status item, atau outlet. Reset filter untuk
+              melihat seluruh item inventaris aktif.
             </p>
             <Link
               href="/admin/inventaris"

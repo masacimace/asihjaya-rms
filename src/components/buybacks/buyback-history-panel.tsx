@@ -276,7 +276,7 @@ export function BuybackHistoryPanel({
           <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
             {mode === "history"
               ? "Riwayat lengkap Buyback outlet dengan detail transaksi dan status pemrosesan."
-              : "Menampilkan 5 transaksi terakhir. Riwayat lengkap tersedia di halaman khusus."}
+              : "Buka riwayat lengkap untuk melihat transaksi lainnya."}
           </p>
         </div>
         <div className="rounded-xl bg-neutral-50 px-3 py-2 text-xs font-semibold text-neutral-700">

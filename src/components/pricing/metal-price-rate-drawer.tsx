@@ -3,6 +3,10 @@
 import { BadgeDollarSign, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import {
+  quickActionClassName,
+  QuickActionContent,
+} from "@/components/admin/dashboard/quick-action-card";
 import { MetalPriceRateSettingsTabs } from "@/components/pricing/metal-price-rate-settings-tabs";
 import type { BuybackPriceRateSettingRow } from "@/features/pricing/buyback-price-rates";
 import type { MetalPriceRateSettingRow } from "@/features/pricing/metal-price-rates";
@@ -39,15 +43,13 @@ export function MetalPriceRateDrawer({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="group flex min-h-28 flex-col items-center justify-center rounded-xl border border-[var(--border)] p-3 text-center transition hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]"
+        className={quickActionClassName}
       >
-        <BadgeDollarSign className="size-5 text-[var(--accent)] transition-transform group-hover:scale-105" />
-        <p className="mt-2 text-xs font-semibold text-neutral-900">
-          Harga / Gram
-        </p>
-        <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-[var(--muted)]">
-          Update Rate Jual & Buyback
-        </p>
+        <QuickActionContent
+          icon={BadgeDollarSign}
+          label="Harga / Gram"
+          description="Update Rate Jual & Buyback"
+        />
       </button>
 
       {open ? (

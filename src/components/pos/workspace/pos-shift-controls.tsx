@@ -13,10 +13,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { QuickCashButton } from "@/components/cash-movements/quick-cash-button";
 
-import {
-  openPosShiftAction,
-  reopenPosShiftAction,
-} from "@/app/actions/pos";
+import { openPosShiftAction, reopenPosShiftAction } from "@/app/actions/pos";
 import {
   initialPosShiftActionState,
   type PosOperationalContext,
@@ -26,9 +23,7 @@ import {
   formatCurrency,
   formatRupiahInput,
 } from "@/features/pos/payment-draft";
-import {
-  formatPosShiftOpenedAt,
-} from "@/features/pos/shift-view-state";
+import { formatPosShiftOpenedAt } from "@/features/pos/shift-view-state";
 import { cn } from "@/lib/utils";
 
 const CONTINUE_SHIFT_QUICK_REASONS = [
@@ -236,21 +231,21 @@ export function PosContextNotice({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
-          <span className="rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
-            Katalog real-time
-          </span>
-
           {canManageShifts && context.outlet && context.register ? (
-            <QuickCashButton shifts={[{
-              id: context.activeShift.id,
-              outletName: context.outlet.name,
-              registerName: context.register.name,
-            }]} />
+            <QuickCashButton
+              shifts={[
+                {
+                  id: context.activeShift.id,
+                  outletName: context.outlet.name,
+                  registerName: context.register.name,
+                },
+              ]}
+            />
           ) : null}
           {canManageShifts ? (
             <Link
               href="/pos/shift#tutup-shift"
-              className="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-red-600 px-3 text-xs font-semibold !text-white hover:bg-red-700"
             >
               <StopCircle className="size-3.5" />
               Tutup Shift

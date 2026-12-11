@@ -7,7 +7,6 @@ import {
   ChevronRight,
   History,
   MessageSquareText,
-  Send,
   Settings2,
   ShieldCheck,
 } from "lucide-react";
@@ -103,21 +102,17 @@ export default async function TelegramIntegrationPage({
       <section className="rounded-3xl border border-[var(--border)] bg-white p-6 lg:p-7">
         <Link
           href="/admin/pengaturan"
-          className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-neutral-700 hover:text-[var(--accent)]"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-neutral-700 hover:text-[var(--accent)]"
         >
           <ArrowLeft className="size-4" />
           Kembali ke Pengaturan
         </Link>
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent)]">
-              <Send className="size-3.5" />
-              Outbound-only Telegram
-            </div>
-            <h1 className="mt-4 text-2xl font-semibold text-neutral-950 sm:text-3xl">
+            <h1 className="mt-2 text-2xl font-semibold text-neutral-950 sm:text-3xl">
               Telegram Reporting
             </h1>
-            <p className="mt-3 max-w-3xl text-sm leading-6 text-[var(--muted)]">
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)]">
               Mapping private group per outlet, report schedule, test message,
               dan delivery audit. Bot token tetap hanya berada di environment
               server dan tidak pernah ditampilkan di browser.
@@ -556,7 +551,8 @@ export default async function TelegramIntegrationPage({
                             title={delivery.lastErrorMessage ?? undefined}
                             className="mt-0.5 line-clamp-2 text-[11px] leading-5 text-[var(--muted)]"
                           >
-                            {delivery.lastErrorMessage ?? "Detail error tidak tersedia."}
+                            {delivery.lastErrorMessage ??
+                              "Detail error tidak tersedia."}
                           </p>
                         </>
                       ) : (

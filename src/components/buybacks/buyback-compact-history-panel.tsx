@@ -199,7 +199,7 @@ export function BuybackCompactHistoryPanel({
           </h2>
           <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
             {mode === "preview"
-              ? "Menampilkan 5 transaksi terakhir dengan tampilan compact yang sama seperti riwayat lengkap."
+              ? `Menampilkan maksimal ${pageSize} transaksi terbaru.`
               : "Tinjau customer, item, payout, total Buyback, dan status pemrosesan tanpa horizontal scroll."}
           </p>
         </div>

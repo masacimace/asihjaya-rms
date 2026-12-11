@@ -1,7 +1,6 @@
 import {
   ArrowLeft,
   ArrowRight,
-  CalendarPlus,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -11,9 +10,7 @@ import {
   Phone,
   Plus,
   Search,
-  ShoppingBag,
   Store,
-  UserCheck,
   UserRound,
   Users,
 } from "lucide-react";
@@ -172,37 +169,6 @@ function getPaginationTokens(currentPage: number, totalPages: number) {
   });
 
   return tokens;
-}
-
-function SummaryCard({
-  title,
-  value,
-  helper,
-  icon,
-}: {
-  title: string;
-  value: string;
-  helper: string;
-  icon: React.ReactNode;
-}) {
-  return (
-    <article className="rounded-2xl border border-[var(--border)] bg-white p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase text-[var(--muted)]">
-            {title}
-          </p>
-          <p className="mt-3 break-words text-md md:text-2xl lg:text-2xl font-semibold text-neutral-950">
-            {value}
-          </p>
-          <p className="mt-2 text-xs leading-5 text-[var(--muted)]">{helper}</p>
-        </div>
-        <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
-          {icon}
-        </div>
-      </div>
-    </article>
-  );
 }
 
 function CustomerStatusBadge({ isActive }: { isActive: boolean }) {
@@ -461,41 +427,6 @@ export default async function CustomerListPage({
             </Link>
           </div>
         </div>
-      </section>
-
-      <section className="grid grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard
-          title="Total Pelanggan"
-          value={formatInteger(organizationCustomerCount)}
-          helper={`${formatInteger(data.summary.activeCustomers)} aktif · ${formatInteger(data.summary.inactiveCustomers)} nonaktif`}
-          icon={<Users className="size-5" />}
-        />
-        <SummaryCard
-          title="Punya Transaksi"
-          value={formatInteger(data.summary.customersWithTransactions)}
-          helper={
-            selectedOutlet
-              ? `Transaksi selesai di ${selectedOutlet.name}`
-              : "Transaksi selesai di seluruh outlet akses"
-          }
-          icon={<UserCheck className="size-5" />}
-        />
-        <SummaryCard
-          title="Total Belanja"
-          value={formatMoney(data.summary.totalSpent)}
-          helper={
-            selectedOutlet
-              ? `Metrik outlet ${selectedOutlet.name}`
-              : "Metrik seluruh outlet yang bisa diakses"
-          }
-          icon={<ShoppingBag className="size-5" />}
-        />
-        <SummaryCard
-          title="Baru Bulan Ini"
-          value={formatInteger(data.summary.newCustomersThisMonth)}
-          helper="Berdasarkan tanggal data pelanggan dibuat"
-          icon={<CalendarPlus className="size-5" />}
-        />
       </section>
 
       <details className="group overflow-hidden rounded-2xl border border-[var(--border)] bg-white">

@@ -363,7 +363,6 @@ function QuickCreateCustomerForm({ returnTo }: { returnTo: string }) {
   );
 }
 
-
 function CustomerCompactRow({
   customer,
   timeZone,
@@ -526,7 +525,7 @@ export default async function PosCustomersPage({ searchParams }: PageProps) {
       <PosPageHeader
         eyebrow="Data POS"
         title="Daftar Customer"
-        description="Cari dan kelola pelanggan untuk kebutuhan transaksi, kontak, histori pembelian, dan customer selector di checkout POS."
+        description="Cari dan kelola pelanggan untuk kebutuhan transaksi, kontak, histori pembelian."
         icon={<UsersRound className="size-5 sm:size-6" />}
         actions={<OutletBadge data={data} />}
       />
