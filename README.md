@@ -2,8 +2,6 @@
 
 ASIHJAYA RMS adalah aplikasi web untuk operasional retail perhiasan yang menggabungkan **Admin Dashboard**, **Point of Sale (POS)**, inventaris per barang fisik, pelanggan, Buyback, laporan, Telegram Reporting, private storage, backup/restore database, dan Local Hardware Hub.
 
-> **Status saat ini:** pengembangan aktif / UAT / preview deployment. Sistem belum dinyatakan final production go-live.
->
 > **Alur pengembangan:** **LOCAL FIRST**. Perubahan diimplementasikan, diuji, dan distabilkan di local development terlebih dahulu. Setelah quality gate dan smoke test hijau, source yang sama dideploy ke preview VPS.
 
 ## Sumber Kebenaran Project
