@@ -10,6 +10,8 @@ import {
   telegramDeliveryOutbox,
 } from "@/db/schema";
 import type { AuthContext } from "@/lib/auth/session";
+import { hasPosShiftBeenFinished } from "@/lib/shifts/pos-shift-finish";
+import { canContinuePosShift } from "@/lib/shifts/pos-shift-rules";
 import { getBusinessDateKey } from "@/lib/time/business-time";
 import { transitionTelegramDelivery } from "@/server/integrations/telegram/telegram-outbox-repository";
 import type { SupersededTelegramReportType } from "@/server/integrations/telegram/telegram-shift-reopen-report";
@@ -29,11 +31,13 @@ type RequestMetadata = {
 export type ReopenShiftInput = {
   auth: AuthContext;
   shiftId: string;
-  reason: string;
   requestMetadata: RequestMetadata;
   source: "pos.reopen_shift";
   now?: Date;
-};
+} & (
+  | { reason: string; posClosedAt?: never }
+  | { reason?: never; posClosedAt: string }
+);
 
 export type ReopenShiftResult = {
   id: string;
@@ -66,9 +70,10 @@ export async function reopenClosedShift({
   auth,
   shiftId,
   reason,
+  posClosedAt,
   requestMetadata,
   source,
-  now = new Date(),
+  now: requestTime,
 }: ReopenShiftInput): Promise<ReopenShiftResult> {
   if (!auth.permissionCodes.includes("shifts.manage")) {
     throw new ShiftReopenError(
@@ -76,9 +81,8 @@ export async function reopenClosedShift({
     );
   }
 
-  const normalizedReason = normalizeReason(reason);
+  const normalizedReason = normalizeReason(reason ?? "Shift dilanjutkan dari halaman utama POS.");
   const accessibleOutletIds = new Set(auth.outlets.map((outlet) => outlet.id));
-  const currentBusinessDate = getBusinessDateKey(now, auth.organization.timezone);
   return db.transaction(async (transaction) => {
     const [shift] = await transaction
       .select({
@@ -121,10 +125,23 @@ export async function reopenClosedShift({
     if (!shift.businessDate || !shift.closedAt || !shift.closedBy) {
       throw new ShiftReopenError("Data penutupan shift belum lengkap dan tidak aman untuk dibuka kembali.");
     }
+    const now = requestTime ?? new Date();
+    const currentBusinessDate = getBusinessDateKey(now, auth.organization.timezone);
     if (shift.businessDate !== currentBusinessDate) {
       throw new ShiftReopenError(
         `Shift hanya dapat dilanjutkan pada tanggal operasional yang sama (${shift.businessDate}).`,
       );
+    }
+    if (posClosedAt !== undefined) {
+      if (shift.closedAt.toISOString() !== posClosedAt) {
+        throw new ShiftReopenError("Status closing sudah berubah. Muat ulang POS untuk melihat shift terbaru.");
+      }
+      if (
+        !canContinuePosShift(shift.closedAt, auth.organization.timezone) ||
+        await hasPosShiftBeenFinished(transaction, auth.organization.id, shiftId, posClosedAt)
+      ) {
+        throw new ShiftReopenError("Untuk membuka kembali shift ini, gunakan Koreksi closing di laporan.");
+      }
     }
 
     const [financeSnapshot] = await transaction

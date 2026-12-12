@@ -1,19 +1,23 @@
 "use client";
 
 import {
+  Check,
   Clock3,
   LoaderCircle,
   RotateCcw,
   StopCircle,
   WalletCards,
 } from "lucide-react";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useId, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { QuickCashButton } from "@/components/cash-movements/quick-cash-button";
 
-import { openPosShiftAction, reopenPosShiftAction } from "@/app/actions/pos";
+import {
+  openPosShiftAction,
+  resolvePosShiftClosingAction,
+} from "@/app/actions/pos";
 import {
   initialPosShiftActionState,
   type PosOperationalContext,
@@ -25,14 +29,6 @@ import {
 } from "@/features/pos/payment-draft";
 import { formatPosShiftOpenedAt } from "@/features/pos/shift-view-state";
 import { cn } from "@/lib/utils";
-
-const CONTINUE_SHIFT_QUICK_REASONS = [
-  "Toko masih beroperasi.",
-  "Shift tertutup terlalu cepat.",
-  "Perlu melanjutkan transaksi.",
-] as const;
-
-const OTHER_REASON = "__other__";
 
 function ActionMessage({ state }: { state: PosShiftActionState }) {
   if (state.status === "idle" || !state.message) {
@@ -109,7 +105,7 @@ function OpenShiftSubmitButton() {
     <button
       type="submit"
       disabled={pending}
-      className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-white transition hover:bg-[var(--accent)]/90 disabled:cursor-wait disabled:opacity-70 sm:w-auto"
+      className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 !text-sm font-semibold text-white transition hover:bg-[var(--accent)]/90 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
     >
       {pending ? (
         <>
@@ -126,39 +122,75 @@ function OpenShiftSubmitButton() {
   );
 }
 
-function ReopenShiftSubmitButton({ disabled = false }: { disabled?: boolean }) {
-  const { pending } = useFormStatus();
+function ClosedShiftButtons({ canContinue }: { canContinue: boolean }) {
+  const descriptionId = useId();
+  const { pending, data } = useFormStatus();
+  const submittedIntent = data?.get("intent");
 
   return (
-    <button
-      type="submit"
-      disabled={pending || disabled}
-      className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white transition hover:bg-amber-700 disabled:cursor-wait disabled:opacity-70 sm:w-auto"
-    >
-      {pending ? (
-        <>
-          <LoaderCircle className="size-4 animate-spin" />
-          Melanjutkan shift...
-        </>
-      ) : (
-        <>
-          <RotateCcw className="size-4" />
-          Lanjutkan Shift Hari Ini
-        </>
-      )}
-    </button>
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-[var(--border)] pt-4">
+      {canContinue ? (
+        <p
+          id={descriptionId}
+          className="min-w-0 max-w-lg flex-[1_1_22rem] text-xs leading-5 text-[var(--muted)]"
+        >
+          Jika dilanjutkan, shift kembali aktif pada tanggal operasional yang
+          sama. Laporan sebelumnya tetap tersimpan untuk audit. Revisi baru
+          dibuat saat shift ditutup kembali.
+        </p>
+      ) : null}
+      <div className="ml-auto grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap sm:justify-end">
+        <button
+          type="submit"
+          name="intent"
+          value="finish"
+          disabled={pending}
+          className="flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 !text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-wait disabled:opacity-70"
+        >
+          <Check className="size-4" />
+          {pending && submittedIntent === "finish"
+            ? "Menyelesaikan shift..."
+            : "Shift Selesai"}
+        </button>
+        {canContinue ? (
+          <button
+            type="submit"
+            name="intent"
+            value="continue"
+            aria-describedby={descriptionId}
+            disabled={pending}
+            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 !text-sm font-semibold text-white transition hover:bg-amber-700 disabled:cursor-wait disabled:opacity-70"
+          >
+            <RotateCcw className="size-4" />
+            {pending && submittedIntent === "continue"
+              ? "Melanjutkan shift..."
+              : "Lanjutkan Shift Hari Ini"}
+          </button>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
 export function PosContextNotice({
   context,
   canManageShifts,
-  canContinueShift,
 }: {
   context: PosOperationalContext;
   canManageShifts: boolean;
-  canContinueShift: boolean;
 }) {
+  const router = useRouter();
+  const nextOpenAt = context.closedShift?.nextOpenAt;
+
+  useEffect(() => {
+    if (nextOpenAt === undefined) return;
+    const timer = window.setTimeout(
+      () => router.refresh(),
+      Math.max(0, nextOpenAt - Date.now()) + 1_000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [nextOpenAt, router]);
+
   if (!context.outlet) {
     return (
       <div className="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -178,16 +210,15 @@ export function PosContextNotice({
   }
 
   if (!context.activeShift) {
-    if (context.reopenCandidate) {
+    if (context.closedShift) {
+      const { businessDate, closedAt } = context.closedShift;
       return (
         <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          Shift tanggal operasional {context.reopenCandidate.businessDate} sudah
-          ditutup pada{" "}
-          {formatPosShiftOpenedAt(context.reopenCandidate.closedAt)}. Checkout
-          diblokir sampai shift hari ini dilanjutkan kembali.
-          {canContinueShift
-            ? " Gunakan menu Lanjutkan Shift Hari Ini di bawah."
-            : " Hubungi staff yang memiliki akses pengelolaan shift."}
+          Shift tanggal operasional {businessDate} sudah ditutup
+          {closedAt
+            ? ` pada ${formatPosShiftOpenedAt(closedAt, context.timezone)}`
+            : ""}
+          . Checkout diblokir selama shift tertutup.
         </div>
       );
     }
@@ -278,7 +309,7 @@ export function PosOpenShiftCard({
     !context.outlet ||
     !context.register ||
     context.activeShift ||
-    context.reopenCandidate
+    context.closedShift?.needsReview
   ) {
     return null;
   }
@@ -305,101 +336,105 @@ export function PosOpenShiftCard({
 
         <ActionMessage state={state} />
 
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-          <label className="block text-sm">
-            <span className="mb-2 block font-medium text-neutral-800">
-              Modal (Opening)
-            </span>
-            <CurrencyFormInput
-              name="openingCash"
-              placeholder="Contoh: 500.000"
-              className="h-11 w-full rounded-xl border border-[var(--border)] bg-white px-3 text-sm text-neutral-950 outline-none transition placeholder:text-neutral-400 focus:border-[var(--accent)] focus:ring-4 focus:ring-[var(--accent-soft)]"
-            />
-            <FieldError message={state.fieldErrors?.openingCash} />
-            <p className="mt-1.5 text-xs text-[var(--muted)]">
-              Kosongkan jika tidak ada modal awal.
+        <fieldset
+          disabled={Boolean(context.closedShift)}
+          className="min-w-0 space-y-4"
+        >
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+            <label className="block text-sm">
+              <span className="mb-2 block font-medium text-neutral-800">
+                Modal (Opening)
+              </span>
+              <CurrencyFormInput
+                name="openingCash"
+                placeholder="Contoh: 500.000"
+                className="h-11 w-full rounded-xl border border-[var(--border)] bg-white px-3 text-sm text-neutral-950 outline-none transition placeholder:text-neutral-400 focus:border-[var(--accent)] focus:ring-4 focus:ring-[var(--accent-soft)]"
+              />
+              <FieldError message={state.fieldErrors?.openingCash} />
+              <p className="mt-1.5 text-xs text-[var(--muted)]">
+                Kosongkan jika tidak ada modal awal.
+              </p>
+            </label>
+
+            <label className="block text-sm">
+              <span className="mb-2 block font-medium text-neutral-800">
+                Catatan (Opsional)
+              </span>
+              <input
+                name="note"
+                maxLength={240}
+                placeholder="Contoh: Shift pagi outlet utama"
+                className="h-11 w-full rounded-xl border border-[var(--border)] bg-white px-3 text-sm text-neutral-950 outline-none transition placeholder:text-neutral-400 focus:border-[var(--accent)] focus:ring-4 focus:ring-[var(--accent-soft)]"
+              />
+              <FieldError message={state.fieldErrors?.note} />
+            </label>
+          </div>
+
+          <div className="flex flex-col gap-3 border-t border-[var(--border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs leading-5 text-[var(--muted)]">
+              {context.closedShift
+                ? "Shift baru bisa dibuka setelah tanggal operasional berganti."
+                : "Checkout tersedia setelah shift aktif."}
             </p>
-          </label>
-
-          <label className="block text-sm">
-            <span className="mb-2 block font-medium text-neutral-800">
-              Catatan (Opsional)
-            </span>
-            <input
-              name="note"
-              maxLength={240}
-              placeholder="Contoh: Shift pagi outlet utama"
-              className="h-11 w-full rounded-xl border border-[var(--border)] bg-white px-3 text-sm text-neutral-950 outline-none transition placeholder:text-neutral-400 focus:border-[var(--accent)] focus:ring-4 focus:ring-[var(--accent-soft)]"
-            />
-            <FieldError message={state.fieldErrors?.note} />
-          </label>
-        </div>
-
-        <div className="flex flex-col gap-3 border-t border-[var(--border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs leading-5 text-[var(--muted)]">
-            Setelah shift aktif, cart bisa dilanjutkan ke payment pada phase
-            berikutnya.
-          </p>
-          <OpenShiftSubmitButton />
-        </div>
+            <OpenShiftSubmitButton />
+          </div>
+        </fieldset>
       </form>
     </section>
   );
 }
 
-export function PosReopenShiftCard({
+export function PosClosedShiftCard({
   context,
+  canContinueShift,
 }: {
   context: PosOperationalContext;
+  canContinueShift: boolean;
 }) {
   const router = useRouter();
   const [state, formAction] = useActionState(
-    reopenPosShiftAction,
+    resolvePosShiftClosingAction,
     initialPosShiftActionState,
   );
-  const [reasonPreset, setReasonPreset] = useState<string>(
-    CONTINUE_SHIFT_QUICK_REASONS[0],
-  );
-  const [otherReason, setOtherReason] = useState("");
 
   useEffect(() => {
     if (state.status === "success") router.refresh();
   }, [router, state.status]);
 
-  const candidate = context.reopenCandidate;
+  const closing = context.closedShift;
   if (
     !context.outlet ||
     !context.register ||
     context.activeShift ||
-    !candidate
+    !closing?.closedAt ||
+    !closing.needsReview
   ) {
     return null;
   }
-
-  const reason =
-    reasonPreset === OTHER_REASON ? otherReason.trim() : reasonPreset;
 
   return (
     <section className="mb-4 rounded-2xl border border-amber-200 bg-white p-4 sm:p-5">
       <div className="flex items-start gap-3">
         <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-700">
-          <RotateCcw className="size-5" />
+          <StopCircle className="size-5" />
         </div>
         <div className="min-w-0 flex-1">
           <h2 className="font-semibold text-neutral-950">
-            Lanjutkan Shift Hari Ini
+            Shift Sudah Ditutup
           </h2>
           <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
-            Shift tanggal operasional {candidate.businessDate} sudah ditutup
-            pada {formatPosShiftOpenedAt(candidate.closedAt)}. Jika toko masih
-            beroperasi, lanjutkan shift yang sama tanpa membuat shift baru.
+            Ringkasan kas tanggal operasional {closing.businessDate}.
           </p>
         </div>
       </div>
 
       <form action={formAction} className="mt-4 space-y-4">
-        <input type="hidden" name="shiftId" value={candidate.id} />
-        <input type="hidden" name="reason" value={reason} />
+        <input type="hidden" name="shiftId" value={closing.id} />
+        <input
+          type="hidden"
+          name="closedAt"
+          value={closing.closedAt.toISOString()}
+        />
         <ActionMessage state={state} />
 
         <div className="grid gap-3 rounded-xl border border-amber-100 bg-amber-50/70 p-3 text-xs text-amber-950 sm:grid-cols-3">
@@ -407,79 +442,35 @@ export function PosReopenShiftCard({
             <span className="block text-[var(--muted)]">
               Posisi kas saat closing
             </span>
-            <strong>{formatCurrency(candidate.expectedCash)}</strong>
+            <strong>
+              {closing.expectedCash === null
+                ? "—"
+                : formatCurrency(closing.expectedCash)}
+            </strong>
           </div>
           <div>
             <span className="block text-[var(--muted)]">
               Kas fisik saat closing
             </span>
-            <strong>{formatCurrency(candidate.actualCash)}</strong>
+            <strong>
+              {closing.actualCash === null
+                ? "—"
+                : formatCurrency(closing.actualCash)}
+            </strong>
           </div>
           <div>
             <span className="block text-[var(--muted)]">Selisih Saldo</span>
-            <strong>{formatCurrency(candidate.cashVariance)}</strong>
+            <strong>
+              {closing.cashVariance === null
+                ? "—"
+                : formatCurrency(closing.cashVariance)}
+            </strong>
           </div>
         </div>
 
-        <div>
-          <p className="text-sm font-medium text-neutral-800">
-            Alasan melanjutkan shift
-          </p>
-          <p className="mt-1 text-xs text-[var(--muted)]">
-            Pilih alasan yang paling sesuai. Audit closing sebelumnya tetap
-            tersimpan.
-          </p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {CONTINUE_SHIFT_QUICK_REASONS.map((option) => (
-              <button
-                key={option}
-                type="button"
-                onClick={() => setReasonPreset(option)}
-                className={cn(
-                  "rounded-xl border px-3 py-2.5 text-left text-sm transition",
-                  reasonPreset === option
-                    ? "border-amber-500 bg-amber-50 font-semibold text-amber-950"
-                    : "border-[var(--border)] bg-white text-neutral-700 hover:bg-neutral-50",
-                )}
-              >
-                {option}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setReasonPreset(OTHER_REASON)}
-              className={cn(
-                "rounded-xl border px-3 py-2.5 text-left text-sm transition",
-                reasonPreset === OTHER_REASON
-                  ? "border-amber-500 bg-amber-50 font-semibold text-amber-950"
-                  : "border-[var(--border)] bg-white text-neutral-700 hover:bg-neutral-50",
-              )}
-            >
-              Lainnya
-            </button>
-          </div>
-
-          {reasonPreset === OTHER_REASON ? (
-            <textarea
-              value={otherReason}
-              onChange={(event) => setOtherReason(event.target.value)}
-              maxLength={500}
-              rows={3}
-              placeholder="Jelaskan alasan melanjutkan shift..."
-              className="mt-3 w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 text-sm text-neutral-950 outline-none transition placeholder:text-neutral-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-100"
-            />
-          ) : null}
-          <FieldError message={state.fieldErrors?.reason} />
-        </div>
-
-        <div className="flex flex-col gap-3 border-t border-[var(--border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="max-w-2xl text-xs leading-5 text-[var(--muted)]">
-            Shift ID dan tanggal operasional tetap sama. Snapshot closing
-            sebelumnya tetap diaudit sebagai superseded dan laporan final baru
-            dibuat saat closing berikutnya.
-          </p>
-          <ReopenShiftSubmitButton disabled={reason.length < 5} />
-        </div>
+        <ClosedShiftButtons
+          canContinue={canContinueShift && closing.canContinue}
+        />
       </form>
     </section>
   );

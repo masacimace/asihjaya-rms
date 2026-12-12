@@ -37,6 +37,8 @@ import {
   shifts,
   users,
 } from "@/db/schema";
+import { hasPosShiftBeenFinished } from "@/lib/shifts/pos-shift-finish";
+import { canContinuePosShift } from "@/lib/shifts/pos-shift-rules";
 import {
   addBusinessDays,
   addBusinessHours,
@@ -393,10 +395,12 @@ export async function getPosInitialData({
   organizationId,
   outletId,
   timezone,
+  now = new Date(),
 }: {
   organizationId: string;
   outletId?: string | null;
   timezone: string;
+  now?: Date;
 }): Promise<PosInitialData> {
   if (!outletId) {
     return {
@@ -404,7 +408,8 @@ export async function getPosInitialData({
         outlet: null,
         register: null,
         activeShift: null,
-        reopenCandidate: null,
+        closedShift: null,
+        timezone,
       },
       categories: [],
       items: [],
@@ -438,7 +443,8 @@ export async function getPosInitialData({
         outlet: null,
         register: null,
         activeShift: null,
-        reopenCandidate: null,
+        closedShift: null,
+        timezone,
       },
       categories: [],
       items: [],
@@ -566,9 +572,9 @@ export async function getPosInitialData({
     ]);
 
   const register = registerRows[0] ?? null;
-  const currentBusinessDate = getBusinessDateKey(new Date(), timezone);
+  const currentBusinessDate = getBusinessDateKey(now, timezone);
 
-  const [activeShiftRows, reopenCandidateRows, paymentProfileRows] =
+  const [activeShiftRows, closedShiftRows, paymentProfileRows] =
     await Promise.all([
       register
         ? db
@@ -592,29 +598,22 @@ export async function getPosInitialData({
             .orderBy(desc(shifts.openedAt))
             .limit(1)
         : Promise.resolve([]),
-      register
-        ? db
-            .select({
-              id: shifts.id,
-              businessDate: shifts.businessDate,
-              openedAt: shifts.openedAt,
-              closedAt: shifts.closedAt,
-              actualCash: shifts.actualCash,
-              cashVariance: shifts.cashVariance,
-              expectedCash: shifts.expectedCash,
-            })
-            .from(shifts)
-            .where(
-              and(
-                eq(shifts.outletId, outlet.id),
-                eq(shifts.registerId, register.id),
-                eq(shifts.status, "closed"),
-                eq(shifts.businessDate, currentBusinessDate),
-              ),
-            )
-            .orderBy(desc(shifts.closedAt))
-            .limit(1)
-        : Promise.resolve([]),
+      db
+        .select({
+          id: shifts.id,
+          registerId: shifts.registerId,
+          closedAt: shifts.closedAt,
+          actualCash: shifts.actualCash,
+          cashVariance: shifts.cashVariance,
+          expectedCash: shifts.expectedCash,
+        })
+        .from(shifts)
+        .where(and(
+          eq(shifts.outletId, outlet.id),
+          eq(shifts.status, "closed"),
+          eq(shifts.businessDate, currentBusinessDate),
+        ))
+        .limit(1),
       db
         .select({
           id: manualPaymentProfiles.id,
@@ -671,33 +670,32 @@ export async function getPosInitialData({
   const initialItemRows = itemRows.slice(0, POS_CATALOG_PAGE_SIZE);
   const initialHasMore = itemRows.length > POS_CATALOG_PAGE_SIZE;
   const initialLastItem = initialItemRows.at(-1) ?? null;
+  const [closing] = closedShiftRows;
+  const needsReview = Boolean(closing?.closedAt && !await hasPosShiftBeenFinished(
+    db,
+    organizationId,
+    closing.id,
+    closing.closedAt.toISOString(),
+  ));
 
   return {
     context: {
       outlet,
       register,
       activeShift: activeShiftRows[0] ?? null,
-      reopenCandidate: (() => {
-        const candidate = reopenCandidateRows[0];
-        if (
-          !candidate?.businessDate ||
-          !candidate.closedAt ||
-          candidate.actualCash === null ||
-          candidate.cashVariance === null ||
-          candidate.expectedCash === null
-        ) {
-          return null;
-        }
-        return {
-          id: candidate.id,
-          businessDate: candidate.businessDate,
-          openedAt: candidate.openedAt,
-          closedAt: candidate.closedAt,
-          actualCash: candidate.actualCash,
-          cashVariance: candidate.cashVariance,
-          expectedCash: candidate.expectedCash,
-        };
-      })(),
+      closedShift: closing ? {
+        id: closing.id,
+        businessDate: currentBusinessDate,
+        closedAt: closing.closedAt,
+        actualCash: closing.actualCash,
+        cashVariance: closing.cashVariance,
+        expectedCash: closing.expectedCash,
+        needsReview,
+        canContinue: needsReview && closing.closedAt !== null && closing.registerId === register?.id &&
+          canContinuePosShift(closing.closedAt, timezone),
+        nextOpenAt: getStartOfBusinessDay(now, timezone, 1).getTime(),
+      } : null,
+      timezone,
     },
     categories: categoryRows.map((category) => ({
       ...category,

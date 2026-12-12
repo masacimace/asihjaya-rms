@@ -135,6 +135,7 @@ import {
   parseShiftClosingActualCash,
   ShiftClosingError,
 } from "@/lib/shifts/shift-closing";
+import { finishPosShift, PosShiftFinishError } from "@/lib/shifts/pos-shift-finish";
 import {
   reopenClosedShift,
   ShiftReopenError,
@@ -3868,11 +3869,33 @@ export async function closePosShiftAction(
   redirect(closingReportHref(shiftId));
 }
 
-export async function reopenPosShiftAction(
+export async function resolvePosShiftClosingAction(
   _previousState: PosShiftActionState,
   formData: FormData,
 ): Promise<PosShiftActionState> {
-  return reopenShiftFromForm(await requirePermission("shifts.manage"), formData);
+  const auth = await requirePermission("shifts.manage");
+  const intent = readText(formData, "intent");
+  if (intent === "continue") return reopenShiftFromForm(auth, formData, "pos");
+
+  const shiftId = readText(formData, "shiftId");
+  if (intent !== "finish" || !UUID_PATTERN.test(shiftId)) {
+    return failure("Pilihan closing shift tidak valid.");
+  }
+
+  try {
+    await finishPosShift({
+      auth,
+      shiftId,
+      closedAt: readText(formData, "closedAt"),
+      requestMetadata: await getRequestMetadata(),
+    });
+    revalidatePath("/pos");
+    return success("Shift selesai.");
+  } catch (error) {
+    if (error instanceof PosShiftFinishError) return failure(error.message);
+    console.error("Failed to acknowledge POS shift closing", error);
+    return failure("Shift belum bisa ditandai selesai. Coba lagi.");
+  }
 }
 
 export async function reopenClosingReportAction(
@@ -3880,42 +3903,32 @@ export async function reopenClosingReportAction(
   formData: FormData,
 ): Promise<PosShiftActionState> {
   const auth = await requirePermission("shifts.manage");
-  const result = await reopenShiftFromForm(auth, formData);
+  const result = await reopenShiftFromForm(auth, formData, "report");
   if (result.status === "success") {
     redirect(hasPermission(auth, "pos.access") ? "/pos/shift" : "/admin/operasional/shift");
   }
   return result;
 }
 
-async function reopenShiftFromForm(auth: AuthContext, formData: FormData): Promise<PosShiftActionState> {
+async function reopenShiftFromForm(
+  auth: AuthContext,
+  formData: FormData,
+  entryPoint: "pos" | "report",
+): Promise<PosShiftActionState> {
   try {
-    const shiftId = String(formData.get("shiftId") ?? "").trim();
-    const reason = String(formData.get("reason") ?? "").trim();
+    const shiftId = readText(formData, "shiftId");
 
     if (!UUID_PATTERN.test(shiftId)) {
       return failure("Shift yang akan dibuka kembali tidak valid.");
     }
-    if (reason.length < 5) {
-      return failure("Alasan melanjutkan shift wajib diisi minimal 5 karakter.", {
-        reason: "Pilih alasan atau isi alasan lain minimal 5 karakter.",
-      });
-    }
-    if (reason.length > 500) {
-      return failure("Alasan melanjutkan shift maksimal 500 karakter.", {
-        reason: "Maksimal 500 karakter.",
-      });
-    }
-
-    const headerStore = await headers();
     const result = await reopenClosedShift({
       auth,
       shiftId,
-      reason,
+      ...(entryPoint === "pos"
+        ? { posClosedAt: readText(formData, "closedAt") }
+        : { reason: readText(formData, "reason") }),
       source: "pos.reopen_shift",
-      requestMetadata: {
-        ipAddress: getClientIp(headerStore),
-        userAgent: headerStore.get("user-agent"),
-      },
+      requestMetadata: await getRequestMetadata(),
     });
 
     revalidatePath("/pos");
@@ -4111,7 +4124,7 @@ export async function openPosShiftAction(
   } catch (error) {
     if (isPostgresUniqueViolation(error, "shifts_outlet_business_date_uq")) {
       return failure(
-        "Shift untuk tanggal operasional hari ini sudah pernah dibuka. Jika toko masih beroperasi, gunakan Lanjutkan Shift Hari Ini.",
+        "Shift untuk tanggal operasional hari ini sudah pernah dibuka. Muat ulang POS untuk melihat statusnya.",
       );
     }
     console.error("Failed to open POS shift", error);

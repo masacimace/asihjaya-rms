@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { canContinuePosShift } from "@/lib/shifts/pos-shift-rules";
 
 const root = process.cwd();
 const read = (rel: string) => readFileSync(path.join(root, rel), "utf8");
@@ -46,8 +47,8 @@ contains(
 );
 contains(
   querySource,
-  "getBusinessDateKey(new Date(), timezone)",
-  "reopen candidate memakai timezone organisasi",
+  "getBusinessDateKey(now, timezone)",
+  "closing POS memakai timezone organisasi",
 );
 contains(
   reopenSource,
@@ -67,8 +68,14 @@ assert.equal(
 );
 
 contains(controlsSource, "Lanjutkan Shift Hari Ini", "copy continuation baru");
-contains(controlsSource, "Toko masih beroperasi.", "quick reason continuation");
-contains(controlsSource, "Shift tertutup terlalu cepat.", "quick reason accidental close");
+contains(controlsSource, "Shift Selesai", "aksi menandai shift selesai");
+contains(controlsSource, 'disabled={Boolean(context.closedShift)}', "buka shift dinonaktifkan setelah closing");
+assert.equal(controlsSource.includes('name="reason"'), false);
+assert.equal(canContinuePosShift(new Date("2026-12-12T17:29:59.999+07:00"), "Asia/Jakarta"), true);
+assert.equal(canContinuePosShift(new Date("2026-12-12T17:30:00+07:00"), "Asia/Jakarta"), false);
+assert.equal(canContinuePosShift(new Date("2026-12-12T18:30:00+07:00"), "Asia/Jakarta"), false);
+assert.equal(canContinuePosShift(new Date("2026-12-12T17:30:00+08:00"), "Asia/Makassar"), false);
+assert.equal(canContinuePosShift(new Date("2026-12-12T17:30:00+08:00"), "Asia/Jakarta"), true);
 contains(controlsSource, 'href="/pos/shift#tutup-shift"', "workspace leads to the same closing form");
 contains(
   shiftClosePanelSource,
@@ -95,8 +102,8 @@ contains(
 );
 contains(
   posActionSource,
-  "gunakan Lanjutkan Shift Hari Ini",
-  "duplicate business-date open gives continuation guidance",
+  "Muat ulang POS untuk melihat statusnya.",
+  "percobaan buka shift ganda mengarah ke status POS terkini",
 );
 
 console.log("PRE-R4 Shift UX refinement contracts: OK");

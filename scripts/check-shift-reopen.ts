@@ -167,6 +167,7 @@ async function checkDatabase() {
   const { and, eq, isNull } = await import("drizzle-orm");
   const { db } = await import("@/db");
   const {
+    auditLogs,
     cashMovements,
     financeClosingSnapshots,
     organizations,
@@ -178,7 +179,9 @@ async function checkDatabase() {
     telegramReportSettings,
     users,
   } = await import("@/db/schema");
-  const { getBusinessDateKey } = await import("@/lib/time/business-time");
+  const { getBusinessDateKey, getStartOfBusinessDay } = await import("@/lib/time/business-time");
+  const { getPosInitialData } = await import("@/features/pos/queries");
+  const { finishPosShift, PosShiftFinishError } = await import("@/lib/shifts/pos-shift-finish");
   const { transitionTelegramDelivery } =
     await import("@/server/integrations/telegram/telegram-outbox-repository");
   const { reopenClosedShift, ShiftReopenError } =
@@ -193,9 +196,13 @@ async function checkDatabase() {
   const cashierId = randomUUID();
   const shiftId = randomUUID();
   const destinationId = randomUUID();
-  const businessDate = getBusinessDateKey(new Date(), "Asia/Jakarta");
-  const openedAt = new Date(Date.now() - 4 * 60 * 60 * 1000);
-  const closedAt = new Date(Date.now() - 5 * 60 * 1000);
+  const timezone = "Asia/Jakarta";
+  const businessDate = getBusinessDateKey(new Date(), timezone);
+  const openedAt = new Date(`${businessDate}T09:00:00+07:00`);
+  const closedAt = new Date(`${businessDate}T17:29:59+07:00`);
+  const closingCutoff = new Date(`${businessDate}T17:30:00+07:00`);
+  const afterClosing = new Date(`${businessDate}T17:45:00+07:00`);
+  const nextDay = getStartOfBusinessDay(openedAt, timezone, 1);
 
   await db.transaction(async (tx) => {
     await tx.insert(organizations).values({
@@ -371,12 +378,17 @@ async function checkDatabase() {
   );
 
   const auth = makeAuth(["shifts.manage"]);
+  const posScope = { organizationId, outletId, timezone, now: closingCutoff };
+  const { context: earlyPos } = await getPosInitialData(posScope);
+  assert.equal(earlyPos.closedShift?.needsReview, true);
+  assert.equal(earlyPos.closedShift?.canContinue, true);
   const firstReopen = await reopenClosedShift({
     auth,
     shiftId,
-    reason: "Shift ditutup terlalu cepat saat toko masih beroperasi.",
+    posClosedAt: closedAt.toISOString(),
     source: "pos.reopen_shift",
     requestMetadata: { ipAddress: "127.0.0.1", userAgent: "reopen-test" },
+    now: closingCutoff,
   });
   assert.equal(firstReopen.cancelledDeliveryCount, 1);
   assert.equal(firstReopen.previouslySentReportTypes.length, 0);
@@ -389,6 +401,10 @@ async function checkDatabase() {
   assert.equal(reopenedShift?.status, "open");
   assert.equal(reopenedShift?.closedAt, null);
   assert.equal(reopenedShift?.actualCash, null);
+  const [posReopenAudit] = await db.select({ reason: auditLogs.reason }).from(auditLogs).where(and(
+    eq(auditLogs.entityId, shiftId), eq(auditLogs.action, "shift.reopen"),
+  ));
+  assert.equal(posReopenAudit?.reason, "Shift dilanjutkan dari halaman utama POS.");
   const [rev1] = await db
     .select()
     .from(financeClosingSnapshots)
@@ -413,7 +429,45 @@ async function checkDatabase() {
     varianceReason: null,
     source: "pos.close_shift",
     requestMetadata: { ipAddress: null, userAgent: "reopen-test" },
+    now: closingCutoff,
   });
+
+  const { context: latePos } = await getPosInitialData({ ...posScope, now: afterClosing });
+  assert.equal(latePos.closedShift?.needsReview, true);
+  assert.equal(latePos.closedShift?.canContinue, false);
+  await assert.rejects(
+    () => reopenClosedShift({
+      auth,
+      shiftId,
+      posClosedAt: closingCutoff.toISOString(),
+      source: "pos.reopen_shift",
+      requestMetadata: { ipAddress: null, userAgent: "reopen-test" },
+      now: afterClosing,
+    }),
+    (error: unknown) => error instanceof ShiftReopenError && error.message.includes("Koreksi closing"),
+  );
+
+  const finishInput = {
+    auth,
+    shiftId,
+    closedAt: closingCutoff.toISOString(),
+    requestMetadata: { ipAddress: null, userAgent: "finish-test" },
+    now: afterClosing,
+  };
+  await assert.rejects(
+    () => finishPosShift({ ...finishInput, auth: makeAuth(["pos.access"]) }),
+    PosShiftFinishError,
+  );
+  await Promise.all([finishPosShift(finishInput), finishPosShift(finishInput)]);
+  const finishedEvents = await db.select({ id: auditLogs.id }).from(auditLogs).where(and(
+    eq(auditLogs.entityId, shiftId), eq(auditLogs.action, "shift.finish_pos"),
+  ));
+  assert.equal(finishedEvents.length, 1);
+  const { context: finishedPos } = await getPosInitialData({ ...posScope, now: afterClosing });
+  assert.equal(finishedPos.activeShift, null);
+  assert.equal(finishedPos.closedShift?.needsReview, false);
+  assert.equal(finishedPos.closedShift?.nextOpenAt, nextDay.getTime());
+  assert.equal((await getPosInitialData({ ...posScope, now: nextDay })).context.closedShift, null);
 
   const currentSnapshots = await db
     .select({
@@ -477,6 +531,7 @@ async function checkDatabase() {
     reason: "Toko kembali menerima customer setelah closing kedua.",
     source: "pos.reopen_shift",
     requestMetadata: { ipAddress: null, userAgent: "reopen-test" },
+    now: afterClosing,
   });
   assert.deepEqual(secondReopen.previouslySentReportTypes, ["closing_daily"]);
   assert.equal(secondReopen.reopenNoticeStatus, "not_required");
@@ -510,7 +565,15 @@ async function checkDatabase() {
   await closeShiftWithReconciliation({
     auth, shiftId, actualCash: 420000, varianceReason: null, source: "pos.close_shift",
     requestMetadata: { ipAddress: null, userAgent: "reopen-test" },
+    now: new Date(`${businessDate}T18:30:00+07:00`),
   });
+  const { context: reclosedPos } = await getPosInitialData({
+    ...posScope,
+    now: new Date(`${businessDate}T18:45:00+07:00`),
+  });
+  assert.equal(reclosedPos.closedShift?.needsReview, true);
+  assert.equal(reclosedPos.closedShift?.canContinue, false);
+  await assert.rejects(() => finishPosShift(finishInput), PosShiftFinishError);
   const reportRevisions = await db.select().from(financeClosingSnapshots)
     .where(eq(financeClosingSnapshots.shiftId, shiftId));
   const previousReport = reportRevisions.find((row) => row.revision === 2);
@@ -525,7 +588,7 @@ async function checkDatabase() {
   ]);
 
   console.log(
-    "Controlled shift reopen database contract passed: same shift, permission guard, cancellation, superseded snapshot, revision 2 closing, silent reopen, dan cash continuity.",
+    "Controlled shift reopen database contract passed: cutoff 17.30, Shift Selesai, pergantian tanggal, koreksi laporan, finance revisions, dan cash continuity.",
   );
 }
 

@@ -32,8 +32,8 @@ assert.equal(
 );
 assert.match(
   posActions,
-  /reopenPosShiftAction[\s\S]*requirePermission\("shifts\.manage"\)/,
-  "server action continuation tetap wajib shifts.manage",
+  /resolvePosShiftClosingAction[\s\S]*?requirePermission\("shifts\.manage"\)/,
+  "aksi closing POS tetap wajib shifts.manage",
 );
 assert.equal(
   reopen.includes('auth.permissionCodes.includes("shifts.reopen")'),

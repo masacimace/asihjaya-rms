@@ -1,4 +1,5 @@
 import { formatCurrency, parseAmount } from "@/features/pos/payment-draft";
+import { normalizeBusinessTimeZone } from "@/lib/time/business-time";
 
 export type PosShiftVarianceTone =
   | "neutral"
@@ -13,7 +14,7 @@ export type PosShiftCashReconciliation = {
   tone: PosShiftVarianceTone;
 };
 
-export function formatPosShiftOpenedAt(value: Date | string) {
+export function formatPosShiftOpenedAt(value: Date | string, timezone?: string) {
   const openedAt = value instanceof Date ? value : new Date(value);
 
   if (Number.isNaN(openedAt.getTime())) {
@@ -23,6 +24,7 @@ export function formatPosShiftOpenedAt(value: Date | string) {
   return new Intl.DateTimeFormat("id-ID", {
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: timezone ? normalizeBusinessTimeZone(timezone) : undefined,
   }).format(openedAt);
 }
 

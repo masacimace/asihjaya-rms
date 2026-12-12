@@ -124,14 +124,16 @@ export type PosActiveShiftContext = {
   expectedCash: string | null;
 };
 
-export type PosReopenShiftCandidate = {
+export type PosClosedShiftContext = {
   id: string;
   businessDate: string;
-  openedAt: Date;
-  closedAt: Date;
-  actualCash: string;
-  cashVariance: string;
-  expectedCash: string;
+  closedAt: Date | null;
+  actualCash: string | null;
+  cashVariance: string | null;
+  expectedCash: string | null;
+  needsReview: boolean;
+  canContinue: boolean;
+  nextOpenAt: number;
 };
 
 export type PosOperationalContext = {
@@ -142,7 +144,8 @@ export type PosOperationalContext = {
   } | null;
   register: PosRegisterContext | null;
   activeShift: PosActiveShiftContext | null;
-  reopenCandidate: PosReopenShiftCandidate | null;
+  closedShift: PosClosedShiftContext | null;
+  timezone: string;
 };
 
 export type PosCustomerOption = {

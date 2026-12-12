@@ -42,6 +42,7 @@ export type CloseShiftInput = {
   varianceReason: string | null;
   requestMetadata: RequestMetadata;
   source: "admin.shift_dashboard" | "pos.close_shift";
+  now?: Date;
 };
 
 export type CloseShiftResult = {
@@ -100,6 +101,7 @@ export async function closeShiftWithReconciliation({
   varianceReason,
   requestMetadata,
   source,
+  now: closingTime,
 }: CloseShiftInput): Promise<CloseShiftResult> {
   const accessibleOutletIds = new Set(auth.outlets.map((outlet) => outlet.id));
   const normalizedInput = validateShiftClosingInput({
@@ -176,7 +178,7 @@ export async function closeShiftWithReconciliation({
       );
     }
 
-    const now = new Date();
+    const now = closingTime ?? new Date();
     const businessDate =
       shift.businessDate ??
       getBusinessDateKey(shift.openedAt, auth.organization.timezone);

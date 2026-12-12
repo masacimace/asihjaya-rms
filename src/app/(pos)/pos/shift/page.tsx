@@ -242,38 +242,28 @@ function OutletBadge({ data }: { data: PosShiftOverviewData }) {
   const isOnline = data.outlet?.hardwareStatus === "online";
 
   return (
-    <div className="rounded-2xl border border-[var(--border)] bg-white px-4 py-3 text-sm">
-      <div className="flex items-start gap-3">
-        <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
-          <Store className="size-5" />
-        </div>
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-xs font-semibold uppercase text-[var(--muted)]">
-              Outlet
-            </p>
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold",
-                isOnline
-                  ? "bg-emerald-50 text-emerald-700"
-                  : "bg-neutral-100 text-neutral-600",
-              )}
-            >
-              <span
-                className={cn(
-                  "size-1.5 rounded-full",
-                  isOnline ? "bg-emerald-500" : "bg-neutral-400",
-                )}
-              />
-              {isOnline ? "Online" : "Offline"}
-            </span>
-          </div>
-          <p className="mt-1 truncate font-semibold text-neutral-950">
-            {data.outlet?.name ?? "Outlet belum tersedia"}
-          </p>
-        </div>
+    <div className="min-w-0 rounded-2xl border border-[var(--border)] bg-white/80 p-3.5">
+      <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-[var(--muted)]">
+        <Store className="size-3.5 shrink-0 text-[var(--accent)]" />
+        Outlet aktif
+        {data.outlet ? (
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold",
+              isOnline ? "bg-emerald-50 text-emerald-700" : "bg-neutral-100 text-neutral-600",
+            )}
+          >
+            <span className={cn("size-1.5 rounded-full", isOnline ? "bg-emerald-500" : "bg-neutral-400")} />
+            {isOnline ? "Online" : "Offline"}
+          </span>
+        ) : null}
       </div>
+      <p className="mt-2 truncate text-sm font-semibold text-neutral-950">
+        {data.outlet?.name ?? "Outlet belum tersedia"}
+      </p>
+      <p className="mt-1 truncate text-xs text-[var(--muted)]">
+        {data.register?.name ?? "Register belum tersedia"}
+      </p>
     </div>
   );
 }
@@ -293,13 +283,6 @@ function EmptyShiftState({ data }: { data: PosShiftOverviewData }) {
             ? `Register ${data.register.name} belum memiliki shift aktif. Buka shift dari halaman POS utama untuk mulai transaksi.`
             : "Register aktif belum tersedia untuk outlet ini. Hubungi admin untuk mengecek konfigurasi register."}
         </p>
-        <Link
-          href="/pos"
-          className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-black px-4 text-sm font-semibold !text-white transition hover:bg-black/80"
-        >
-          Buka POS Utama
-          <ArrowRight className="size-4" />
-        </Link>
       </div>
     </section>
   );
@@ -340,15 +323,37 @@ export default async function PosShiftPage() {
         eyebrow="Operasional POS"
         title="Ringkasan Shift"
         description="Pantau modal awal, expected cash, pembayaran, transaksi, dan proses closing pada shift kasir aktif."
-        icon={<Clock3 className="size-5 sm:size-6" />}
+        icon={<Clock3 className="size-5" />}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <OutletBadge data={data} />
+          <div className="w-full rounded-[22px] border border-[var(--border)] bg-neutral-50 p-4 sm:p-5 lg:w-[560px] xl:w-[500px]">
+            <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
+              <OutletBadge data={data} />
+              <div className="min-w-0 rounded-2xl border border-[var(--border)] bg-white/80 p-3.5">
+                <div className="flex items-start gap-2 text-[11px] font-medium text-[var(--muted)]">
+                  <WalletCards className="size-3.5 shrink-0 text-[var(--accent)]" />
+                  Status kasir
+                </div>
+                <p className="mt-2 text-sm font-semibold text-neutral-950">
+                  {activeShift ? "Shift aktif" : latestClosing ? "Shift sudah ditutup" : "Shift belum aktif"}
+                </p>
+                {activeShift ? (
+                  <p className={cn(
+                    "mt-1 text-xs",
+                    Number(activeShift.expectedCash) < 0
+                      ? "font-semibold text-red-600"
+                      : "text-[var(--muted)]",
+                  )}>
+                    Kas tersedia {formatMoney(activeShift.expectedCash)}
+                  </p>
+                ) : null}
+              </div>
+            </div>
             {latestClosing ? (
               <Link
                 href={closingReportHref(latestClosing.shiftId)}
-                className="rounded-xl border px-4 py-2 text-sm font-semibold"
+                className="mt-3 mb-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-black px-4 text-sm font-semibold !text-white transition hover:bg-neutral-800"
               >
+                <ReceiptText className="size-4" />
                 Lihat Laporan Closing
               </Link>
             ) : null}

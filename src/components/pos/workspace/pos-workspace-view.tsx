@@ -18,7 +18,7 @@ import { PosQuickCustomerDialog } from "@/components/pos/workspace/pos-quick-cus
 import {
   PosContextNotice,
   PosOpenShiftCard,
-  PosReopenShiftCard,
+  PosClosedShiftCard,
 } from "@/components/pos/workspace/pos-shift-controls";
 import type { PosOperationalContext } from "@/features/pos/contracts";
 import { getPosWorkspacePanelContent } from "@/features/pos/workspace-state";
@@ -100,14 +100,13 @@ export function PosWorkspaceView({
           <PosContextNotice
             context={shifts.context}
             canManageShifts={shifts.canManageShifts}
-            canContinueShift={shifts.canContinueShift}
           />
 
-          {shifts.canContinueShift && shifts.context.reopenCandidate ? (
-            <PosReopenShiftCard context={shifts.context} />
+          {shifts.canManageShifts && shifts.context.closedShift?.needsReview ? (
+            <PosClosedShiftCard context={shifts.context} canContinueShift={shifts.canContinueShift} />
           ) : null}
 
-          {shifts.canManageShifts && !shifts.context.reopenCandidate ? (
+          {shifts.canManageShifts && !shifts.context.closedShift?.needsReview ? (
             <PosOpenShiftCard context={shifts.context} />
           ) : null}
 
