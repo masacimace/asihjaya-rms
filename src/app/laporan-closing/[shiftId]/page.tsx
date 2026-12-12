@@ -313,7 +313,7 @@ export default async function ClosingReportPage({
             </p>
           ) : null}
           {report.reweigh.items.length ? (
-            <details className="rounded-xl border border-neutral-300 bg-white p-4">
+            <details className="rounded-xl border border-neutral-600 bg-white p-4">
               <summary className="cursor-pointer font-semibold">
                 Rincian selisih gramasi ({report.reweigh.items.length} item)
               </summary>
