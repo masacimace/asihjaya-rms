@@ -1,4 +1,11 @@
-import { FileText, PackageCheck, Store, UserRound } from "lucide-react";
+import {
+  ChevronDown,
+  FileText,
+  PackageCheck,
+  ReceiptText,
+  Store,
+  UserRound,
+} from "lucide-react";
 import Link from "next/link";
 
 import { BuybackProcessingQuickActions } from "@/components/buybacks/buyback-processing-quick-actions";
@@ -154,6 +161,7 @@ export function BuybackCompactHistoryPanel({
   } | null;
   processingQuickActions?: BuybackProcessingQuickActionData;
 }) {
+  const isPreview = mode === "preview";
   const totalPages = Math.max(1, Math.ceil(data.totalCount / pageSize));
   const firstRow = data.totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
   const lastRow = Math.min(page * pageSize, data.totalCount);
@@ -185,47 +193,27 @@ export function BuybackCompactHistoryPanel({
     return query ? `${historyBaseHref}?${query}` : historyBaseHref;
   }
 
-  return (
-    <section
-      data-history-layout="compact-row-card"
-      className="overflow-hidden rounded-2xl border border-[var(--border)] bg-white"
+  const feedbackNotice = feedback ? (
+    <div
+      className={cn(
+        "rounded-xl border px-3 py-2 text-sm",
+        isPreview ? "mb-3" : "m-3 sm:m-4",
+        feedback.type === "error"
+          ? "border-red-200 bg-red-50 text-red-700"
+          : feedback.type === "success"
+            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+            : "border-blue-200 bg-blue-50 text-blue-700",
+      )}
     >
-      <div className="flex flex-col gap-3 border-b border-[var(--border)] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <div>
-          <h2 className="text-base font-semibold text-neutral-950">
-            {mode === "preview"
-              ? "Transaksi Buyback terbaru"
-              : "Riwayat transaksi Buyback"}
-          </h2>
-          <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
-            {mode === "preview"
-              ? `Menampilkan maksimal ${pageSize} transaksi terbaru.`
-              : "Tinjau customer, item, payout, total Buyback, dan status pemrosesan tanpa horizontal scroll."}
-          </p>
-        </div>
-        <div className="w-fit rounded-xl bg-neutral-50 px-3 py-2 text-xs font-semibold text-neutral-700">
-          {data.totalCount} transaksi
-        </div>
-      </div>
+      {feedback.message}
+    </div>
+  ) : null;
 
-      {feedback ? (
-        <div
-          className={cn(
-            "m-3 rounded-xl border px-3 py-2 text-sm sm:m-4",
-            feedback.type === "error"
-              ? "border-red-200 bg-red-50 text-red-700"
-              : feedback.type === "success"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                : "border-blue-200 bg-blue-50 text-blue-700",
-          )}
-        >
-          {feedback.message}
-        </div>
-      ) : null}
-
+  const content = (
+    <>
       {data.rows.length === 0 ? (
         <div className="p-8 text-center text-sm text-[var(--muted)]">
-          {mode === "preview"
+          {isPreview
             ? "Belum ada transaksi Buyback pada outlet ini."
             : "Tidak ada transaksi Buyback yang cocok dengan filter."}
         </div>
@@ -234,20 +222,18 @@ export function BuybackCompactHistoryPanel({
           {data.rows.map((row) => {
             const processing = getProcessingSummary(row);
             const status = getStatusSummary(row.status);
-            const firstItem =
-              row.firstItemDisplayName ?? "Produk Buyback";
+            const firstItem = row.firstItemDisplayName ?? "Produk Buyback";
             const additionalItems = Math.max(row.itemCount - 1, 0);
             const pendingProcessingRows =
               processingQuickActions?.rows.filter(
                 (processingRow) => processingRow.buybackId === row.id,
               ) ?? [];
-            const detailHref =
-              mode === "preview"
-                ? `/pos/buyback?detail=${row.id}`
-                : buildHistoryHref({
-                    targetPage: page,
-                    detailId: row.id,
-                  });
+            const detailHref = isPreview
+              ? `/pos/buyback?detail=${row.id}`
+              : buildHistoryHref({
+                  targetPage: page,
+                  detailId: row.id,
+                });
 
             return (
               <article
@@ -404,7 +390,9 @@ export function BuybackCompactHistoryPanel({
                           priceRates={processingQuickActions.priceRates}
                           canProcess={processingQuickActions.canProcess}
                           canPrintLabel={processingQuickActions.canPrintLabel}
-                          canViewInventory={processingQuickActions.canViewInventory}
+                          canViewInventory={
+                            processingQuickActions.canViewInventory
+                          }
                         />
                       </div>
                     ) : (
@@ -429,7 +417,7 @@ export function BuybackCompactHistoryPanel({
         </div>
       )}
 
-      {mode === "preview" && data.totalCount > 0 ? (
+      {isPreview && data.totalCount > 0 ? (
         <div className="flex flex-col gap-3 border-t border-[var(--border)] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <p className="text-xs text-[var(--muted)]">
             Menampilkan {data.rows.length} transaksi terbaru dari{" "}
@@ -444,7 +432,7 @@ export function BuybackCompactHistoryPanel({
         </div>
       ) : null}
 
-      {mode === "history" && data.totalCount > 0 ? (
+      {!isPreview && data.totalCount > 0 ? (
         <div className="border-t border-[var(--border)] p-4 sm:px-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <p className="text-center text-xs text-[var(--muted)] lg:text-left">
@@ -511,6 +499,78 @@ export function BuybackCompactHistoryPanel({
           </div>
         </div>
       ) : null}
+    </>
+  );
+
+  const panelClassName =
+    "overflow-hidden rounded-2xl border border-[var(--border)] bg-white";
+
+  if (isPreview) {
+    return (
+      <>
+        {feedbackNotice}
+        <details
+          data-history-layout="compact-row-card"
+          className={cn("group", panelClassName)}
+        >
+          <summary className="cursor-pointer list-none px-4 py-4 transition hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)] sm:px-5 [&::-webkit-details-marker]:hidden">
+            <h2 className="flex items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-neutral-50 text-neutral-600">
+                <ReceiptText aria-hidden="true" className="size-4" />
+              </span>
+
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-semibold text-neutral-950">
+                    Transaksi Buyback
+                  </span>
+                  <span className="inline-flex whitespace-nowrap rounded-full border border-[var(--border)] bg-neutral-50 px-2.5 py-1 text-[11px] font-semibold text-neutral-500">
+                    {data.totalCount.toLocaleString("id-ID")} transaksi
+                  </span>
+                </span>
+                <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">
+                  Menampilkan hingga {pageSize} transaksi dari outlet aktif.
+                </span>
+              </span>
+
+              <span
+                aria-hidden="true"
+                className="ml-auto flex shrink-0 items-center gap-2"
+              >
+                <span className="hidden text-xs font-semibold text-neutral-500 sm:inline group-open:hidden">
+                  Buka daftar
+                </span>
+                <span className="hidden text-xs font-semibold text-neutral-500 sm:group-open:inline">
+                  Tutup daftar
+                </span>
+                <ChevronDown className="size-5 text-neutral-400 transition-transform duration-200 group-open:rotate-180" />
+              </span>
+            </h2>
+          </summary>
+          <div className="border-t border-[var(--border)]">{content}</div>
+        </details>
+      </>
+    );
+  }
+
+  return (
+    <section data-history-layout="compact-row-card" className={panelClassName}>
+      <div className="flex flex-col gap-3 border-b border-[var(--border)] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div>
+          <h2 className="text-base font-semibold text-neutral-950">
+            Riwayat transaksi Buyback
+          </h2>
+          <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
+            Tinjau customer, item, payout, total Buyback, dan status pemrosesan
+            tanpa horizontal scroll.
+          </p>
+        </div>
+        <span className="w-fit rounded-xl bg-neutral-50 px-3 py-2 text-xs font-semibold text-neutral-700">
+          {data.totalCount} transaksi
+        </span>
+      </div>
+      {feedbackNotice}
+      {content}
     </section>
   );
 }

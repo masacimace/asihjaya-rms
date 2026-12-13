@@ -749,7 +749,7 @@ export function BuybackWorkspace({
         <section className="rounded-2xl border border-[var(--border)] bg-white p-4 !text-xs sm:p-5">
           <div>
             <h2 className="text-base font-semibold text-neutral-950">
-              1. Customer penjual
+              Customer penjual
             </h2>
             <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
               Pilih customer yang menyerahkan barang.
@@ -846,7 +846,7 @@ export function BuybackWorkspace({
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <h2 className="text-base font-semibold text-neutral-950">
-                2. Barang Buyback
+                Barang Buyback
               </h2>
               <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
                 Input dibuat sederhana: nama, Cuci/Rongsok, kategori, warna,
@@ -856,7 +856,7 @@ export function BuybackWorkspace({
             <button
               type="button"
               onClick={addExternalItem}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-black px-4 text-sm font-semibold text-white hover:bg-black/80"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-black px-4 !text-sm !font-semibold text-white hover:bg-black/80"
             >
               <PackagePlus className="size-4" />
               Tambah Produk External
@@ -1356,7 +1356,7 @@ export function BuybackWorkspace({
           <div className="flex items-start gap-3">
             <div>
               <h2 className="font-semibold text-neutral-950">
-                3. Payout ke Customer
+                Payout ke Customer
               </h2>
               <p className="mt-1 max-w-3xl text-xs leading-5 text-[var(--muted)]">
                 Cash, Transfer Bank, Dana Titip, atau kombinasi. Total payout
@@ -1585,7 +1585,7 @@ export function BuybackWorkspace({
           <button
             type="submit"
             disabled={!canSubmit || isSubmitting}
-            className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 text-sm font-bold text-white transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
+            className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 !text-sm !font-semibold text-white transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
           >
             {isSubmitting ? (
               <LoaderCircle className="size-5 animate-spin" />
