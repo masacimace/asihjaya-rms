@@ -1,4 +1,10 @@
-import { ChevronDown, ChevronLeft, ChevronRight, Search, Store } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  Store,
+} from "lucide-react";
 import Link from "next/link";
 
 import {
@@ -58,7 +64,9 @@ export function CustomerFilterPanel({
   total: number;
   className?: string;
 }) {
-  const selectedOutlet = outlets.find((outlet) => outlet.id === filters.outletId);
+  const selectedOutlet = outlets.find(
+    (outlet) => outlet.id === filters.outletId,
+  );
   const activeFilterCount = [
     filters.search,
     filters.status !== "active",
@@ -80,7 +88,9 @@ export function CustomerFilterPanel({
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm font-semibold text-neutral-950">Filter pelanggan</p>
+            <p className="text-sm font-semibold text-neutral-950">
+              Filter pelanggan
+            </p>
             {isFiltered ? (
               <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700">
                 {activeFilterCount} filter aktif
@@ -128,7 +138,9 @@ export function CustomerFilterPanel({
             className="h-11 min-w-0 rounded-xl border border-[var(--border)] bg-white px-3 text-sm text-neutral-950 outline-none transition focus:border-[var(--accent)] focus:ring-4 focus:ring-[var(--accent-soft)]"
           >
             {Object.entries(customerStatusLabels).map(([status, label]) => (
-              <option key={status} value={status}>{label}</option>
+              <option key={status} value={status}>
+                {label}
+              </option>
             ))}
           </select>
 
@@ -194,12 +206,14 @@ export function CustomerPagination({
   return (
     <nav
       aria-label="Paginasi pelanggan"
-      className={cn("rounded-2xl border border-[var(--border)] bg-white px-4 py-4", className)}
+      className={cn(
+        "rounded-2xl border border-[var(--border)] bg-white px-4 py-4",
+        className,
+      )}
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-[var(--muted)]">
-          Halaman {page} dari {pageCount} ·{" "}
-          {formatInteger(total)} pelanggan
+          Halaman {page} dari {pageCount} · {formatInteger(total)} pelanggan
         </p>
 
         <div className="flex items-center justify-between gap-2 sm:justify-end">
@@ -235,7 +249,7 @@ export function CustomerPagination({
                   className={cn(
                     "grid size-9 place-items-center rounded-lg text-xs font-semibold transition",
                     token === page
-                      ? "bg-neutral-950 text-white"
+                      ? "bg-neutral-950 !text-white"
                       : "border border-[var(--border)] bg-white text-neutral-700 hover:bg-neutral-50",
                   )}
                 >
@@ -246,7 +260,11 @@ export function CustomerPagination({
           </div>
 
           <Link
-            href={buildCustomerListUrl(path, filters, Math.min(pageCount, page + 1))}
+            href={buildCustomerListUrl(
+              path,
+              filters,
+              Math.min(pageCount, page + 1),
+            )}
             aria-disabled={page >= pageCount}
             tabIndex={page >= pageCount ? -1 : undefined}
             className={cn(
