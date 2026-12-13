@@ -1,12 +1,16 @@
-export const ADMIN_CUSTOMERS_PAGE_SIZE = 20;
+export const CUSTOMERS_PAGE_SIZE = 20;
 
-export const adminCustomerStatuses = ["active", "inactive", "all"] as const;
+export const customerStatusLabels = {
+  active: "Aktif",
+  inactive: "Nonaktif",
+  all: "Semua status",
+} as const;
 
-export type AdminCustomerStatus = (typeof adminCustomerStatuses)[number];
+export type CustomerStatus = keyof typeof customerStatusLabels;
 
-export type AdminCustomerFilters = {
+export type CustomerFilters = {
   search: string;
-  status: AdminCustomerStatus;
+  status: CustomerStatus;
   outletId: string | null;
   page: number;
 };
@@ -37,7 +41,7 @@ export type AdminCustomerListRow = {
 };
 
 export type AdminCustomerListData = {
-  filters: AdminCustomerFilters;
+  filters: CustomerFilters;
   outlets: Array<{
     id: string;
     code: string;
@@ -197,9 +201,10 @@ function getSearchParam(
   return Array.isArray(value) ? value[0] : value;
 }
 
-export function parseAdminCustomerFilters(
+export function parseCustomerFilters(
   searchParams: Record<string, string | string[] | undefined>,
-): AdminCustomerFilters {
+  outlets: ReadonlyArray<{ id: string }>,
+): CustomerFilters {
   const status = getSearchParam(searchParams, "status");
   const pageValue = Number(getSearchParam(searchParams, "page") ?? "1");
   const outletId = getSearchParam(searchParams, "outletId")?.trim() ?? "";
@@ -210,7 +215,25 @@ export function parseAdminCustomerFilters(
       status === "inactive" || status === "all" || status === "active"
         ? status
         : "active",
-    outletId: isUuid(outletId) ? outletId : null,
+    outletId: outlets.find((outlet) => outlet.id === outletId)?.id ?? null,
     page: Number.isSafeInteger(pageValue) && pageValue > 0 ? pageValue : 1,
   };
+}
+
+export type CustomerListPath = "/admin/pelanggan" | "/pos/pelanggan";
+
+export function buildCustomerListUrl(
+  path: CustomerListPath,
+  filters: CustomerFilters,
+  page: number,
+) {
+  const params = new URLSearchParams();
+
+  if (filters.search) params.set("q", filters.search);
+  if (filters.status !== "active") params.set("status", filters.status);
+  if (filters.outletId) params.set("outletId", filters.outletId);
+  if (page > 1) params.set("page", String(page));
+
+  const query = params.toString();
+  return query ? `${path}?${query}` : path;
 }

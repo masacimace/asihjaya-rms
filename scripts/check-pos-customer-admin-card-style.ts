@@ -6,7 +6,9 @@ const pageSource = readFileSync(
   "utf8",
 );
 
-assert.match(pageSource, /Customer outlet aktif/);
+assert.match(pageSource, /Daftar pelanggan/);
+assert.match(pageSource, /<CustomerFilterPanel\s+path="\/pos\/pelanggan"/);
+assert.match(pageSource, /<CustomerPagination\s+path="\/pos\/pelanggan"/);
 assert.match(pageSource, /data-customer-layout="compact-row-card"/);
 
 assert.match(

@@ -5,9 +5,7 @@ import {
   desc,
   eq,
   gte,
-  ilike,
   inArray,
-  or,
   sql,
   type SQL,
 } from "drizzle-orm";
@@ -28,16 +26,17 @@ import {
   users,
 } from "@/db/schema";
 import {
-  ADMIN_CUSTOMERS_PAGE_SIZE,
+  CUSTOMERS_PAGE_SIZE,
   type AdminCustomerDepositBalanceRow,
   type AdminCustomerDepositLedgerRow,
   type AdminCustomerDetailData,
-  type AdminCustomerFilters,
   type AdminCustomerFormData,
   type AdminCustomerListData,
   type AdminCustomerListRow,
   type AdminCustomerTransactionRow,
+  type CustomerFilters,
 } from "@/features/customers/contracts";
+import { getAccessibleOutletIds, getCustomerListPage } from "@/features/customers/list-query";
 import {
   getCustomerDepositBalancesForCustomer,
   getCustomerDepositLedgerEntries,
@@ -54,58 +53,6 @@ function parseAmount(value: string | null | undefined) {
   const parsedValue = Number(value);
 
   return Number.isFinite(parsedValue) ? parsedValue : 0;
-}
-
-function getAccessibleOutletIds(auth: AuthContext, requestedOutletId: string | null) {
-  const outletIds = auth.outlets.map((outlet) => outlet.id);
-
-  if (!requestedOutletId) {
-    return outletIds;
-  }
-
-  return outletIds.includes(requestedOutletId) ? [requestedOutletId] : [];
-}
-
-function createCustomerSearchCondition(search: string) {
-  if (!search) {
-    return null;
-  }
-
-  const pattern = `%${search}%`;
-
-  return or(
-    ilike(customers.customerCode, pattern),
-    ilike(customers.fullName, pattern),
-    ilike(customers.phone, pattern),
-    ilike(customers.email, pattern),
-    ilike(customers.address, pattern),
-  );
-}
-
-function createCustomerConditions({
-  organizationId,
-  filters,
-}: {
-  organizationId: string;
-  filters: AdminCustomerFilters;
-}) {
-  const conditions: SQL[] = [eq(customers.organizationId, organizationId)];
-
-  if (filters.status === "active") {
-    conditions.push(eq(customers.isActive, true));
-  }
-
-  if (filters.status === "inactive") {
-    conditions.push(eq(customers.isActive, false));
-  }
-
-  const searchCondition = createCustomerSearchCondition(filters.search);
-
-  if (searchCondition) {
-    conditions.push(searchCondition);
-  }
-
-  return conditions;
 }
 
 function createCompletedSaleConditions({
@@ -195,18 +142,9 @@ function createEmptyCustomerDepositData() {
 
 export async function getAdminCustomerListData(
   auth: AuthContext,
-  filters: AdminCustomerFilters,
+  filters: CustomerFilters,
 ): Promise<AdminCustomerListData> {
   const outletIds = getAccessibleOutletIds(auth, filters.outletId);
-  const customerConditions = createCustomerConditions({
-    organizationId: auth.organization.id,
-    filters,
-  });
-  const customerWhereClause = and(...customerConditions);
-
-  if (!customerWhereClause) {
-    return createEmptyCustomerListData(auth, filters);
-  }
 
   const completedSaleConditions = createCompletedSaleConditions({
     organizationId: auth.organization.id,
@@ -218,9 +156,9 @@ export async function getAdminCustomerListData(
     auth.organization.timezone,
   );
 
-  const [totalRows, activeRows, inactiveRows, newRows, transactionSummaryRows] =
+  const [{ rows: customerRows, total, page, pageCount }, activeRows, inactiveRows, newRows, transactionSummaryRows] =
     await Promise.all([
-      db.select({ total: count() }).from(customers).where(customerWhereClause),
+      getCustomerListPage(auth.organization.id, filters),
 
       db
         .select({ total: count() })
@@ -260,29 +198,6 @@ export async function getAdminCustomerListData(
         .from(sales)
         .where(completedSaleWhereClause),
     ]);
-
-  const total = Number(totalRows[0]?.total ?? 0);
-  const pageCount = Math.max(1, Math.ceil(total / ADMIN_CUSTOMERS_PAGE_SIZE));
-  const page = Math.min(filters.page, pageCount);
-
-  const customerRows = await db
-    .select({
-      id: customers.id,
-      customerCode: customers.customerCode,
-      fullName: customers.fullName,
-      phone: customers.phone,
-      email: customers.email,
-      address: customers.address,
-      notes: customers.notes,
-      isActive: customers.isActive,
-      createdAt: customers.createdAt,
-      updatedAt: customers.updatedAt,
-    })
-    .from(customers)
-    .where(customerWhereClause)
-    .orderBy(desc(customers.updatedAt), asc(customers.fullName))
-    .limit(ADMIN_CUSTOMERS_PAGE_SIZE)
-    .offset((page - 1) * ADMIN_CUSTOMERS_PAGE_SIZE);
 
   const customerIds = customerRows.map((customer) => customer.id);
 
@@ -439,30 +354,7 @@ export async function getAdminCustomerListData(
     total,
     page,
     pageCount,
-    pageSize: ADMIN_CUSTOMERS_PAGE_SIZE,
-  };
-}
-
-function createEmptyCustomerListData(
-  auth: AuthContext,
-  filters: AdminCustomerFilters,
-): AdminCustomerListData {
-  return {
-    filters,
-    outlets: auth.outlets,
-    rows: [],
-    summary: {
-      totalCustomers: 0,
-      activeCustomers: 0,
-      inactiveCustomers: 0,
-      customersWithTransactions: 0,
-      newCustomersThisMonth: 0,
-      totalSpent: 0,
-    },
-    total: 0,
-    page: 1,
-    pageCount: 1,
-    pageSize: ADMIN_CUSTOMERS_PAGE_SIZE,
+    pageSize: CUSTOMERS_PAGE_SIZE,
   };
 }
 

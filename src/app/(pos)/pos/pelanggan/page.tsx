@@ -2,7 +2,6 @@ import Link from "next/link";
 import {
   AlertCircle,
   CheckCircle2,
-  ChevronDown,
   Info,
   Mail,
   MapPin,
@@ -10,13 +9,14 @@ import {
   Phone,
   Plus,
   ReceiptText,
-  Search,
   Store,
   UsersRound,
 } from "lucide-react";
 
 import { createPosCustomerAction } from "@/app/actions/pos";
+import { CustomerFilterPanel, CustomerPagination } from "@/components/customers/customer-list-controls";
 import { PosPageContainer, PosPageHeader } from "@/components/layout/pos-page";
+import { buildCustomerListUrl, parseCustomerFilters } from "@/features/customers/contracts";
 import type {
   PosCustomerListData,
   PosCustomerListItem,
@@ -52,18 +52,6 @@ function normalizeFeedbackType(value?: string): PosCustomerFeedbackType {
   }
 
   return "info";
-}
-
-function buildCustomersHref({ query }: { query?: string | null }) {
-  const params = new URLSearchParams();
-
-  if (query) {
-    params.set("q", query);
-  }
-
-  const queryString = params.toString();
-
-  return `/pos/pelanggan${queryString ? `?${queryString}` : ""}`;
 }
 
 function formatMoney(value: string | number | null) {
@@ -264,16 +252,12 @@ function QuickCreateCustomerForm({ returnTo }: { returnTo: string }) {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-sm font-semibold text-neutral-950">
-            Tambah Customer Cepat
+            Tambah Customer
           </p>
           <p className="mt-1 max-w-2xl text-xs leading-5 text-[var(--muted)]">
             Buat data pelanggan dari POS. Kode customer akan dibuat otomatis dan
             customer langsung muncul di daftar pelanggan.
           </p>
-        </div>
-        <div className="inline-flex items-center gap-2 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent)]">
-          <Plus className="size-3.5" />
-          Quick create
         </div>
       </div>
 
@@ -366,9 +350,11 @@ function QuickCreateCustomerForm({ returnTo }: { returnTo: string }) {
 function CustomerCompactRow({
   customer,
   timeZone,
+  activeOutletId,
 }: {
   customer: PosCustomerListItem;
   timeZone: string;
+  activeOutletId: string | undefined;
 }) {
   const transactionsHref =
     customer.totalTransactions > 0
@@ -392,8 +378,15 @@ function CustomerCompactRow({
               <p className="truncate text-base font-semibold text-neutral-950">
                 {customer.fullName}
               </p>
-              <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                Aktif
+              <span
+                className={cn(
+                  "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold",
+                  customer.isActive
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-neutral-100 text-neutral-600",
+                )}
+              >
+                {customer.isActive ? "Aktif" : "Nonaktif"}
               </span>
             </div>
             <p className="mt-1 text-xs text-[var(--muted)]">
@@ -425,6 +418,8 @@ function CustomerCompactRow({
 
           <Link
             href={transactionsHref}
+            aria-label="Transaksi di outlet aktif"
+            title="Transaksi di outlet aktif"
             className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-neutral-950 px-4 text-xs font-semibold !text-white transition hover:bg-neutral-800 [&_svg]:!text-white"
           >
             <ReceiptText className="size-3.5" />
@@ -469,12 +464,18 @@ function CustomerCompactRow({
             </p>
             {customer.lastTransaction ? (
               <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                <Link
-                  href={transactionsHref}
-                  className="font-semibold text-neutral-950 transition hover:text-[var(--accent)]"
-                >
-                  {customer.lastTransaction.invoiceNumber}
-                </Link>
+                {customer.lastTransaction.outletId === activeOutletId ? (
+                  <Link
+                    href={transactionsHref}
+                    className="font-semibold text-neutral-950 transition hover:text-[var(--accent)]"
+                  >
+                    {customer.lastTransaction.invoiceNumber}
+                  </Link>
+                ) : (
+                  <span className="font-semibold text-neutral-950">
+                    {customer.lastTransaction.invoiceNumber}
+                  </span>
+                )}
                 <span className="text-neutral-300">·</span>
                 <span className="text-[var(--muted)]">
                   {formatDateTime(
@@ -485,7 +486,7 @@ function CustomerCompactRow({
               </div>
             ) : (
               <p className="mt-1.5 text-xs text-[var(--muted)]">
-                Belum ada transaksi completed di outlet aktif.
+                Belum ada transaksi selesai untuk pilihan outlet ini.
               </p>
             )}
           </div>
@@ -504,20 +505,14 @@ function CustomerCompactRow({
 export default async function PosCustomersPage({ searchParams }: PageProps) {
   const auth = await requirePermission("pos.access");
   const resolvedSearchParams = (await searchParams) ?? {};
-  const query = getSearchParam(resolvedSearchParams, "q")?.trim() ?? "";
+  const filters = parseCustomerFilters(resolvedSearchParams, auth.outlets);
   const feedbackMessage =
     getSearchParam(resolvedSearchParams, "feedbackMessage")?.trim() ?? "";
   const feedbackType = normalizeFeedbackType(
     getSearchParam(resolvedSearchParams, "feedbackType"),
   );
-  const primaryOutlet =
-    auth.outlets.find((outlet) => outlet.isPrimary) ?? auth.outlets[0];
-  const data = await getPosCustomerListData({
-    organizationId: auth.organization.id,
-    outletId: primaryOutlet?.id,
-    query,
-  });
-  const currentHref = buildCustomersHref({ query: data.query });
+  const data = await getPosCustomerListData(auth, filters);
+  const currentHref = buildCustomerListUrl("/pos/pelanggan", filters, data.page);
   const timeZone = auth.organization.timezone;
 
   return (
@@ -532,78 +527,13 @@ export default async function PosCustomersPage({ searchParams }: PageProps) {
 
       <QuickCreateCustomerForm returnTo={currentHref} />
 
-      <details className="group mt-5 overflow-hidden rounded-2xl border border-[var(--border)] bg-white">
-        <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-4 transition hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)] [&::-webkit-details-marker]:hidden">
-          <div className="grid size-10 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-neutral-50 text-neutral-600">
-            <Search className="size-4" />
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm font-semibold text-neutral-950">
-                Cari customer
-              </p>
-              {data.query ? (
-                <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700">
-                  Search aktif
-                </span>
-              ) : (
-                <span className="inline-flex rounded-full border border-[var(--border)] bg-neutral-50 px-2.5 py-1 text-[11px] font-semibold text-neutral-500">
-                  Opsional
-                </span>
-              )}
-            </div>
-            <p className="mt-1 line-clamp-2 text-xs leading-5 text-[var(--muted)]">
-              {data.summary.totalCustomers} customer ditampilkan
-              {data.query ? ` untuk "${data.query}"` : ""}. Buka untuk mencari
-              nama, kode, nomor HP, atau email.
-            </p>
-          </div>
-
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            <span className="hidden text-xs font-semibold text-neutral-500 sm:inline group-open:hidden">
-              Buka pencarian
-            </span>
-            <span className="hidden text-xs font-semibold text-neutral-500 sm:group-open:inline">
-              Tutup pencarian
-            </span>
-            <ChevronDown className="size-4 text-neutral-500 transition-transform duration-200 group-open:rotate-180" />
-          </div>
-        </summary>
-
-        <div className="border-t border-[var(--border)] p-4">
-          <form className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-            <label className="flex h-11 min-w-0 items-center gap-3 rounded-xl border border-[var(--border)] bg-white px-3 transition focus-within:border-[var(--accent)]">
-              <Search className="size-4 shrink-0 text-neutral-400" />
-              <input
-                type="search"
-                name="q"
-                defaultValue={data.query}
-                placeholder="Cari nama, kode customer, nomor HP, email..."
-                className="min-w-0 flex-1 bg-transparent text-sm text-neutral-950 outline-none placeholder:text-neutral-400"
-              />
-            </label>
-
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-black px-4 text-sm font-semibold text-white transition hover:bg-black/80 lg:flex-none"
-              >
-                <Search className="size-4" />
-                Cari
-              </button>
-              {data.query ? (
-                <Link
-                  href="/pos/pelanggan"
-                  className="inline-flex h-11 items-center justify-center rounded-xl border border-[var(--border)] px-4 text-sm font-semibold text-neutral-700 transition hover:bg-neutral-50"
-                >
-                  Reset
-                </Link>
-              ) : null}
-            </div>
-          </form>
-        </div>
-      </details>
+      <CustomerFilterPanel
+        path="/pos/pelanggan"
+        filters={filters}
+        outlets={auth.outlets}
+        total={data.total}
+        className="mt-5"
+      />
 
       {feedbackMessage ? (
         <CustomerFeedbackNotice type={feedbackType} message={feedbackMessage} />
@@ -619,8 +549,7 @@ export default async function PosCustomersPage({ searchParams }: PageProps) {
               Customer belum ditemukan
             </h2>
             <p className="mt-2 max-w-md text-sm leading-6 text-[var(--muted)]">
-              Belum ada customer aktif untuk filter ini. Coba ubah kata kunci
-              pencarian atau gunakan form Tambah Customer Cepat di atas.
+              Coba ubah filter pencarian atau tambahkan pelanggan baru.
             </p>
           </div>
         </section>
@@ -629,15 +558,14 @@ export default async function PosCustomersPage({ searchParams }: PageProps) {
           <div className="flex flex-col gap-2 px-1 pb-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h2 className="font-semibold text-neutral-950">
-                Customer outlet aktif
+                Daftar pelanggan
               </h2>
               <p className="mt-1 text-xs leading-5 text-[var(--muted)]">
-                Kontak, metrik transaksi, dan aktivitas terakhir dalam compact
-                row-card.
+                Kontak, metrik belanja, dan transaksi terakhir.
               </p>
             </div>
             <span className="inline-flex w-fit rounded-full border border-[var(--border)] bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700">
-              {data.customers.length} customer
+              {data.total.toLocaleString("id-ID")} pelanggan
             </span>
           </div>
 
@@ -647,11 +575,21 @@ export default async function PosCustomersPage({ searchParams }: PageProps) {
                 key={customer.id}
                 customer={customer}
                 timeZone={timeZone}
+                activeOutletId={data.outlet?.id}
               />
             ))}
           </div>
         </section>
       )}
+
+      <CustomerPagination
+        path="/pos/pelanggan"
+        filters={filters}
+        page={data.page}
+        pageCount={data.pageCount}
+        total={data.total}
+        className="mt-5"
+      />
     </PosPageContainer>
   );
 }

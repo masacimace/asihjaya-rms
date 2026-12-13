@@ -37,6 +37,9 @@ import {
   shifts,
   users,
 } from "@/db/schema";
+import type { CustomerFilters } from "@/features/customers/contracts";
+import { getAccessibleOutletIds, getCustomerListPage } from "@/features/customers/list-query";
+import type { AuthContext } from "@/lib/auth/session";
 import { hasPosShiftBeenFinished } from "@/lib/shifts/pos-shift-finish";
 import { canContinuePosShift } from "@/lib/shifts/pos-shift-rules";
 import {
@@ -1443,7 +1446,6 @@ export async function getPosShellStatus({
 }
 
 const POS_TRANSACTION_LIST_LIMIT = 50;
-const POS_CUSTOMER_LIST_LIMIT = 80;
 
 function parseTransactionAmount(value: string | number | null) {
   const parsedValue = typeof value === "number" ? value : Number(value ?? 0);
@@ -2226,29 +2228,21 @@ export async function getPosHeldCartListData({
   } satisfies PosHeldCartListData;
 }
 
-export async function getPosCustomerListData({
-  organizationId,
-  outletId,
-  query,
-}: {
-  organizationId: string;
-  outletId?: string | null;
-  query?: string | null;
-}): Promise<PosCustomerListData> {
-  const normalizedQuery = query?.trim() ?? "";
+export async function getPosCustomerListData(
+  auth: AuthContext,
+  filters: CustomerFilters,
+): Promise<PosCustomerListData> {
+  const organizationId = auth.organization.id;
+  const activeOutlet = auth.outlets.find((outlet) => outlet.isPrimary) ?? auth.outlets[0];
+  const emptyList = {
+    outlet: null,
+    customers: [],
+    total: 0,
+    page: 1,
+    pageCount: 1,
+  } satisfies PosCustomerListData;
 
-  if (!outletId) {
-    return {
-      outlet: null,
-      query: normalizedQuery,
-      customers: [],
-      summary: {
-        totalCustomers: 0,
-        customersWithTransactions: 0,
-        totalTransactionAmount: 0,
-      },
-    };
-  }
+  if (!activeOutlet) return emptyList;
 
   const outletRows = await db
     .select({
@@ -2259,7 +2253,7 @@ export async function getPosCustomerListData({
     .from(outlets)
     .where(
       and(
-        eq(outlets.id, outletId),
+        eq(outlets.id, activeOutlet.id),
         eq(outlets.organizationId, organizationId),
         eq(outlets.isActive, true),
       ),
@@ -2268,35 +2262,28 @@ export async function getPosCustomerListData({
 
   const outlet = outletRows[0] ?? null;
 
-  if (!outlet) {
-    return {
-      outlet: null,
-      query: normalizedQuery,
-      customers: [],
-      summary: {
-        totalCustomers: 0,
-        customersWithTransactions: 0,
-        totalTransactionAmount: 0,
-      },
-    };
-  }
+  if (!outlet) return emptyList;
 
-  const [hardwareAgent] = await db
-    .select({
-      status: hardwareAgents.status,
-      isActive: hardwareAgents.isActive,
-      lastSeenAt: hardwareAgents.lastSeenAt,
-    })
-    .from(hardwareAgents)
-    .where(
-      and(
-        eq(hardwareAgents.organizationId, organizationId),
-        eq(hardwareAgents.outletId, outlet.id),
-        eq(hardwareAgents.isActive, true),
-      ),
-    )
-    .orderBy(desc(hardwareAgents.lastSeenAt), desc(hardwareAgents.updatedAt))
-    .limit(1);
+  const [[hardwareAgent], { rows: customerRows, total, page, pageCount }] =
+    await Promise.all([
+      db
+        .select({
+          status: hardwareAgents.status,
+          isActive: hardwareAgents.isActive,
+          lastSeenAt: hardwareAgents.lastSeenAt,
+        })
+        .from(hardwareAgents)
+        .where(
+          and(
+            eq(hardwareAgents.organizationId, organizationId),
+            eq(hardwareAgents.outletId, outlet.id),
+            eq(hardwareAgents.isActive, true),
+          ),
+        )
+        .orderBy(desc(hardwareAgents.lastSeenAt), desc(hardwareAgents.updatedAt))
+        .limit(1),
+      getCustomerListPage(organizationId, filters),
+    ]);
 
   const outletWithHardwareStatus = {
     ...outlet,
@@ -2305,49 +2292,15 @@ export async function getPosCustomerListData({
       new Date(),
     ),
   };
-  const filters: SQL[] = [
-    eq(customers.organizationId, organizationId),
-    eq(customers.isActive, true),
-  ];
-
-  if (normalizedQuery) {
-    const searchPattern = `%${normalizedQuery}%`;
-    const searchCondition = or(
-      ilike(customers.customerCode, searchPattern),
-      ilike(customers.fullName, searchPattern),
-      ilike(customers.phone, searchPattern),
-      ilike(customers.email, searchPattern),
-    );
-
-    if (searchCondition) {
-      filters.push(searchCondition);
-    }
-  }
-
-  const customerRows = await db
-    .select({
-      id: customers.id,
-      customerCode: customers.customerCode,
-      fullName: customers.fullName,
-      phone: customers.phone,
-      email: customers.email,
-      address: customers.address,
-      notes: customers.notes,
-      isActive: customers.isActive,
-      createdAt: customers.createdAt,
-    })
-    .from(customers)
-    .where(and(...filters))
-    .orderBy(asc(customers.fullName), desc(customers.createdAt))
-    .limit(POS_CUSTOMER_LIST_LIMIT);
-
   const customerIds = customerRows.map((customer) => customer.id);
+  const outletIds = getAccessibleOutletIds(auth, filters.outletId);
 
   const saleRows =
-    customerIds.length > 0
+    customerIds.length > 0 && outletIds.length > 0
       ? await db
           .select({
             id: sales.id,
+            outletId: sales.outletId,
             customerId: sales.customerId,
             invoiceNumber: sales.invoiceNumber,
             totalAmount: sales.totalAmount,
@@ -2358,12 +2311,12 @@ export async function getPosCustomerListData({
           .where(
             and(
               eq(sales.organizationId, organizationId),
-              eq(sales.outletId, outlet.id),
+              inArray(sales.outletId, outletIds),
               eq(sales.status, "completed"),
               inArray(sales.customerId, customerIds),
             ),
           )
-          .orderBy(desc(sales.completedAt), desc(sales.createdAt))
+          .orderBy(desc(sql`coalesce(${sales.completedAt}, ${sales.createdAt})`), desc(sales.id))
       : [];
 
   const customerMetrics = new Map<
@@ -2389,15 +2342,12 @@ export async function getPosCustomerListData({
     current.totalTransactions += 1;
     current.totalAmount += parseTransactionAmount(sale.totalAmount);
 
-    const currentLastDate =
-      current.lastTransaction?.completedAt?.getTime() ?? 0;
-    const saleDate = (sale.completedAt ?? sale.createdAt).getTime();
-
-    if (!current.lastTransaction || saleDate >= currentLastDate) {
+    if (!current.lastTransaction) {
       current.lastTransaction = {
         id: sale.id,
+        outletId: sale.outletId,
         invoiceNumber: sale.invoiceNumber,
-        completedAt: sale.completedAt,
+        completedAt: sale.completedAt ?? sale.createdAt,
         totalAmount: sale.totalAmount,
       };
     }
@@ -2432,19 +2382,11 @@ export async function getPosCustomerListData({
 
   return {
     outlet: outletWithHardwareStatus,
-    query: normalizedQuery,
     customers: customerList,
-    summary: {
-      totalCustomers: customerList.length,
-      customersWithTransactions: customerList.filter(
-        (customer) => customer.totalTransactions > 0,
-      ).length,
-      totalTransactionAmount: customerList.reduce(
-        (total, customer) => total + customer.totalAmount,
-        0,
-      ),
-    },
-  } satisfies PosCustomerListData;
+    total,
+    page,
+    pageCount,
+  };
 }
 
 export async function getPosShiftOverviewData({

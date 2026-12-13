@@ -581,6 +581,7 @@ export type PosTransactionDetailData = {
 
 export type PosCustomerLastTransaction = {
   id: string;
+  outletId: string;
   invoiceNumber: string;
   completedAt: Date | null;
   totalAmount: string;
@@ -608,13 +609,10 @@ export type PosCustomerListData = {
     name: string;
     hardwareStatus: "online" | "offline";
   } | null;
-  query: string;
   customers: PosCustomerListItem[];
-  summary: {
-    totalCustomers: number;
-    customersWithTransactions: number;
-    totalTransactionAmount: number;
-  };
+  total: number;
+  page: number;
+  pageCount: number;
 };
 
 export type PosShiftCashSummary = {

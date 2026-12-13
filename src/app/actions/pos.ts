@@ -221,7 +221,7 @@ function getSafePosCustomersReturnTo(value: string) {
     return POS_CUSTOMERS_PATH;
   }
 
-  return trimmedValue.slice(0, 500);
+  return trimmedValue.slice(0, 2048);
 }
 
 function redirectPosCustomersWithFeedback({
@@ -956,6 +956,10 @@ function buildPosCustomerCreatedReturnTo(returnTo: string, fullName?: string | n
   const params = new URLSearchParams(search);
 
   params.set("q", fullName);
+  params.delete("page");
+  if (params.get("status") === "inactive") {
+    params.delete("status");
+  }
 
   return `${path}?${params.toString()}`;
 }
