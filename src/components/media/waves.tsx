@@ -384,7 +384,6 @@ const Waves = ({
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
 
     const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const colors = new Map<string, Color>();
     const parse = (value: string): Color => {
       const cached = colors.get(value);
@@ -421,7 +420,7 @@ const Waves = ({
     };
     const pointer = { x: 0, y: 0, sx: 0, sy: 0, vx: 0, vy: 0, inside: false };
     const ripples: Ripple[] = [];
-    const state = { flow: 0, intro: settingsRef.current.intro && !reduce ? 0 : 1 };
+    const state = { flow: 0, intro: settingsRef.current.intro ? 0 : 1 };
     let raf = 0;
     let last = 0;
     let visible = true;
@@ -469,7 +468,7 @@ const Waves = ({
       const radius = s.mouseRadius;
       const speedNow = Math.hypot(pointer.vx, pointer.vy);
       const drive =
-        s.mouseInteraction && pointer.inside && !reduce ? 26000 * Math.tanh(speedNow / 1400) * s.mouseStrength : 0;
+        s.mouseInteraction && pointer.inside ? 26000 * Math.tanh(speedNow / 1400) * s.mouseStrength : 0;
       if (drive > 1) include(pointer.sx - radius, pointer.sy - radius, pointer.sx + radius, pointer.sy + radius);
 
       const live: Front[] = [];
@@ -492,7 +491,7 @@ const Waves = ({
         });
       }
 
-      if (grid.bottom < grid.top) return false;
+      if (grid.bottom < grid.top) return;
 
       const stiffness = omega * omega;
       const damping = 2 * zeta * omega;
@@ -570,7 +569,6 @@ const Waves = ({
         gl.FLOAT,
         shift.subarray(top * cols * 2, (top + height) * cols * 2)
       );
-      return grid.bottom >= grid.top;
     };
 
     const render = () => {
@@ -594,8 +592,8 @@ const Waves = ({
       const halfWidth = Math.max(0.5, width / 2);
       const reach = halfWidth + 1;
       const progress = state.intro;
-      const reveal = s.intro && !reduce ? (1 - Math.pow(1 - clamp(progress / 0.7, 0, 1), 3)) * reachU * 1.3 : 1e6;
-      const swell = s.intro && !reduce ? smootherstep((progress - 0.1) / 0.9) : 1;
+      const reveal = s.intro ? (1 - Math.pow(1 - clamp(progress / 0.7, 0, 1), 3)) * reachU * 1.3 : 1e6;
+      const swell = s.intro ? smootherstep((progress - 0.1) / 0.9) : 1;
       const base = parse(s.lineColor);
       const tone = s.lightMode ? ink(base) : base;
       const accent = s.accentColor ? parse(s.accentColor) : tone;
@@ -654,14 +652,12 @@ const Waves = ({
         last = 0;
         return;
       }
-      if (!reduce) state.flow += dt * s.speed;
-      if (!s.intro || reduce) state.intro = 1;
+      state.flow += dt * s.speed;
+      if (!s.intro) state.intro = 1;
       else if (state.intro < 1) state.intro = Math.min(1, state.intro + dt / INTRO_SECONDS);
-      const awake = simulate(dt);
+      simulate(dt);
       render();
-      const engaged = pointer.inside && s.mouseInteraction && Math.hypot(pointer.vx, pointer.vy) > 1;
-      if (!reduce || awake || engaged || ripples.length || state.intro < 1) raf = requestAnimationFrame(frame);
-      else last = 0;
+      raf = requestAnimationFrame(frame);
     };
 
     const wake = () => {
@@ -708,7 +704,7 @@ const Waves = ({
     const onPointerDown = (event: PointerEvent) => {
       const s = settingsRef.current;
       const { x, y, rect, inside } = place(event, event.pointerType !== 'mouse');
-      if (inside && s.clickRipple && !s.paused && !reduce) {
+      if (inside && s.clickRipple && !s.paused) {
         ripples.push({ x, y, age: 0, range: Math.max(360, Math.hypot(rect.width, rect.height) * 0.55) });
         if (ripples.length > 6) ripples.shift();
       }
