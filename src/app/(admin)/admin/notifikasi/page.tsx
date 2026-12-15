@@ -17,6 +17,7 @@ import Link from "next/link";
 
 import { NotificationCenterPage } from "@/components/notifications/notification-center-page";
 import {
+  ADMIN_NOTIFICATION_HISTORY_LIMIT,
   adminNotificationCategories,
   adminNotificationDateRanges,
   adminNotificationPageStatuses,
@@ -432,6 +433,10 @@ export default async function NotificationCenterPageRoute({
             <h2 className="font-semibold text-neutral-950">Daftar notifikasi</h2>
             <p className="mt-1 text-sm text-neutral-500">
               {formatInteger(data.totalCount)} notifikasi ditemukan · halaman {data.page} dari {data.pageCount}.
+            </p>
+            <p className="mt-1 text-xs text-neutral-500">
+              Riwayat menyimpan {ADMIN_NOTIFICATION_HISTORY_LIMIT} notifikasi terbaru per
+              organisasi. Notifikasi aktif yang kritis atau perlu tindakan disimpan sampai selesai.
             </p>
           </div>
           <span className="inline-flex w-fit rounded-full border border-[var(--border)] bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600">

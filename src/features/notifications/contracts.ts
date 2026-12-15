@@ -1,5 +1,6 @@
 export const ADMIN_NOTIFICATION_DRAWER_LIMIT = 40;
 export const ADMIN_NOTIFICATION_PAGE_SIZE = 20;
+export const ADMIN_NOTIFICATION_HISTORY_LIMIT = 50;
 
 export type NotificationType =
   "sales" | "hardware" | "shift" | "cash" | "inventory" | "system";

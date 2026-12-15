@@ -170,6 +170,14 @@ const pricingPanelSource = readFileSync(
   "src/components/pricing/gold-reference-rate-panel.tsx",
   "utf8",
 );
+const clientLoaderSource = readFileSync(
+  "src/features/pricing/use-gold-reference.ts",
+  "utf8",
+);
+const routeSource = readFileSync(
+  "src/app/api/admin/gold-reference/route.ts",
+  "utf8",
+);
 const integrationSource = readFileSync(
   "src/server/integrations/gold-reference/emas-api.ts",
   "utf8",
@@ -183,14 +191,19 @@ const productionEnvironmentExample = readFileSync(
   "utf8",
 );
 
-assert.ok(dashboardSource.includes("getGoldReference()"));
-assert.ok(dashboardSource.includes("<GoldReferenceCard result={goldReference} />"));
-assert.ok(pricingPageSource.includes("getGoldReference()"));
-assert.ok(
-  pricingPageSource.includes(
-    "<GoldReferenceRatePanel result={goldReference} />",
-  ),
-);
+for (const pageSource of [dashboardSource, pricingPageSource]) {
+  assert.ok(
+    !pageSource.includes("getGoldReference"),
+    "Render halaman harus selesai tanpa menunggu Emas API ID.",
+  );
+}
+assert.ok(dashboardSource.includes("<GoldReferenceCard />"));
+assert.ok(pricingPageSource.includes("<GoldReferenceRatePanel />"));
+assert.ok(cardSource.includes("useGoldReference()"));
+assert.ok(pricingPanelSource.includes("useGoldReference()"));
+assert.ok(clientLoaderSource.includes('fetch("/api/admin/gold-reference"'));
+assert.ok(routeSource.includes('hasPermission(auth, "admin.access")'));
+assert.ok(routeSource.includes("await getGoldReference()"));
 assert.ok(cardSource.includes('"use client"'));
 assert.ok(cardSource.includes("Pilih referensi harga emas"));
 assert.ok(cardSource.includes("asihjaya.gold-reference.selection.v1"));

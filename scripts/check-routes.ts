@@ -116,6 +116,7 @@ const expectedRouteFiles = [
   "app/(pos)/pos/transaksi/page.tsx",
   "app/(public)/akses-ditolak/page.tsx",
   "app/(public)/login/page.tsx",
+  "app/api/admin/gold-reference/route.ts",
   "app/api/admin/live-counts/route.ts",
   "app/api/admin/presence/route.ts",
   "app/api/admin/product-batch-import/upload/route.ts",

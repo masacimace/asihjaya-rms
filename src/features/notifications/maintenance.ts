@@ -1,7 +1,8 @@
-import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, lt, ne, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { notificationEvents, notificationRecipients } from "@/db/schema";
+import { ADMIN_NOTIFICATION_HISTORY_LIMIT } from "@/features/notifications/contracts";
 
 const DEFAULT_SUCCESS_AUTO_RESOLVE_DAYS = 7;
 const DEFAULT_INFO_AUTO_RESOLVE_DAYS = 14;
@@ -74,10 +75,8 @@ function subtractDays(date: Date, days: number) {
 }
 
 /**
- * Lightweight opportunistic maintenance. It never auto-resolves actionable or
- * critical events. Those must be closed by the business workflow that created
- * them. Informational events are aged out and resolved recipients are archived
- * without deleting the shared audit event.
+ * Keep the newest notification events and any older unresolved critical or
+ * actionable events. Apply the existing age-based rules to retained events.
  */
 export async function runNotificationMaintenanceForOrganization(
   organizationId: string,
@@ -101,6 +100,45 @@ export async function runNotificationMaintenanceForOrganization(
     await transaction.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`notification-maintenance:${organizationId}`}, 0))`,
     );
+
+    const retentionCutoff = transaction
+      .select({
+        occurredAt: notificationEvents.occurredAt,
+        createdAt: notificationEvents.createdAt,
+        id: notificationEvents.id,
+      })
+      .from(notificationEvents)
+      .where(eq(notificationEvents.organizationId, organizationId))
+      .orderBy(
+        desc(notificationEvents.occurredAt),
+        desc(notificationEvents.createdAt),
+        desc(notificationEvents.id),
+      )
+      .limit(1)
+      .offset(ADMIN_NOTIFICATION_HISTORY_LIMIT - 1);
+
+    const expiredEventIds = transaction
+      .select({ id: notificationEvents.id })
+      .from(notificationEvents)
+      .where(
+        and(
+          eq(notificationEvents.organizationId, organizationId),
+          sql`(${notificationEvents.occurredAt}, ${notificationEvents.createdAt}, ${notificationEvents.id}) < (${retentionCutoff})`,
+          or(
+            isNotNull(notificationEvents.resolvedAt),
+            and(
+              eq(notificationEvents.requiresAction, false),
+              ne(notificationEvents.severity, "critical"),
+            ),
+          ),
+        ),
+      )
+      .for("update", { skipLocked: true });
+
+    // Deleting the shared event cascades to its recipient rows.
+    await transaction
+      .delete(notificationEvents)
+      .where(inArray(notificationEvents.id, expiredEventIds));
 
     const resolvedEvents = await transaction
       .update(notificationEvents)

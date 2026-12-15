@@ -9,13 +9,11 @@ import {
   Coins,
   Minus,
   ShieldCheck,
-  WifiOff,
 } from "lucide-react";
 
-import type {
-  GoldReferenceResult,
-  GoldReferenceSnapshot,
-} from "@/server/integrations/gold-reference/emas-api";
+import { GoldReferenceStatus } from "@/components/pricing/gold-reference-status";
+import { useGoldReference } from "@/features/pricing/use-gold-reference";
+import type { GoldReferenceSnapshot } from "@/server/integrations/gold-reference/emas-api";
 
 const STORAGE_KEY = "asihjaya.gold-reference.selection.v1";
 const STORAGE_EVENT = "asihjaya:gold-reference-selection";
@@ -186,16 +184,15 @@ function findSelectedReference(
   );
 }
 
-export function GoldReferenceCard({ result }: { result: GoldReferenceResult }) {
+export function GoldReferenceCard() {
+  const result = useGoldReference();
   const storedReferenceKey = useSyncExternalStore(
     subscribeStoredReferenceKey,
     readStoredReferenceKey,
     () => null,
   );
 
-  if (result.status !== "ready") {
-    const isNotConfigured = result.status === "not_configured";
-
+  if (result?.status !== "ready") {
     return (
       <section className="rounded-3xl border border-[var(--border)] bg-white p-4 sm:p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -215,12 +212,7 @@ export function GoldReferenceCard({ result }: { result: GoldReferenceResult }) {
             </div>
           </div>
 
-          <div className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--muted)]">
-            <WifiOff className="size-4" />
-            {isNotConfigured
-              ? "Integrasi belum diaktifkan"
-              : "Referensi sementara tidak tersedia"}
-          </div>
+          <GoldReferenceStatus status={result?.status ?? "loading"} />
         </div>
       </section>
     );

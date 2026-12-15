@@ -305,6 +305,7 @@ export async function publishNotificationEventInTransaction(
       sql`select pg_advisory_xact_lock(hashtextextended(${`notification:${input.organizationId}:${input.deduplicationKey}`}, 0))`,
     );
 
+    // Keep the event available for recipient updates while retention runs.
     const [existing] = await transaction
       .select({
         id: notificationEvents.id,
@@ -321,7 +322,8 @@ export async function publishNotificationEventInTransaction(
           isNull(notificationEvents.resolvedAt),
         ),
       )
-      .limit(1);
+      .limit(1)
+      .for("update");
 
     if (existing) {
       const recipientUserIds = await resolveRecipientUserIds(

@@ -52,7 +52,6 @@ import {
 } from "@/lib/auth/session";
 import { QuickCashButton } from "@/components/cash-movements/quick-cash-button";
 import { getQuickCashShifts } from "@/features/cash-movements/queries";
-import { getGoldReference } from "@/server/integrations/gold-reference/emas-api";
 
 export const metadata = {
   title: "Dashboard",
@@ -318,7 +317,7 @@ export default async function AdminDashboardPage({
     "payments.manage",
   ]);
   const quickCashShifts = canRecordCash ? await getQuickCashShifts(auth) : [];
-  const [dashboard, metalPriceRows, buybackPriceRows, goldReference] =
+  const [dashboard, metalPriceRows, buybackPriceRows] =
     await Promise.all([
       getAdminDashboardData(auth, selectedRange),
       canManagePricing
@@ -327,7 +326,6 @@ export default async function AdminDashboardPage({
       canManagePricing
         ? getBuybackPriceRateSettingsData(auth.organization.id)
         : Promise.resolve([]),
-      getGoldReference(),
     ]);
   const firstName = auth.user.fullName.split(" ")[0] ?? auth.user.fullName;
   const statisticCards = [
@@ -495,7 +493,7 @@ export default async function AdminDashboardPage({
             )}
           </section>
 
-          <GoldReferenceCard result={goldReference} />
+          <GoldReferenceCard />
 
           <section className="min-w-0 overflow-hidden rounded-2xl border border-[var(--border)] bg-white p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">

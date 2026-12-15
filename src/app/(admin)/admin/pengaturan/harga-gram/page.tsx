@@ -6,7 +6,6 @@ import { MetalPriceRateSettingsTabs } from "@/components/pricing/metal-price-rat
 import { getBuybackPriceRateSettingsData } from "@/features/pricing/buyback-price-rates";
 import { getMetalPriceRateSettingsData } from "@/features/pricing/metal-price-rates";
 import { requirePermission } from "@/lib/auth/session";
-import { getGoldReference } from "@/server/integrations/gold-reference/emas-api";
 
 export const metadata = {
   title: "Harga / Gram Global",
@@ -16,10 +15,9 @@ export const runtime = "nodejs";
 
 export default async function MetalPriceSettingsPage() {
   const auth = await requirePermission("pricing.manage");
-  const [saleRows, buybackRows, goldReference] = await Promise.all([
+  const [saleRows, buybackRows] = await Promise.all([
     getMetalPriceRateSettingsData(auth.organization.id),
     getBuybackPriceRateSettingsData(auth.organization.id),
-    getGoldReference(),
   ]);
 
   return (
@@ -58,7 +56,7 @@ export default async function MetalPriceSettingsPage() {
         </div>
       </section>
 
-      <GoldReferenceRatePanel result={goldReference} />
+      <GoldReferenceRatePanel />
       <MetalPriceRateSettingsTabs
         saleRows={saleRows}
         buybackRows={buybackRows}
